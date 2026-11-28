@@ -446,3 +446,21 @@ ol.transaction-history li .value {
 .discord-logo {
     max-height: 1em;
 }
+
+/* Admin transaction form on profile pages */
+
+fieldset.admin-transaction {
+  border: 2px solid #d65a47;
+  background-color: #fff7f5;
+}
+
+fieldset.admin-transaction legend {
+  font-weight: bold;
+  color: #6C1600;
+}
+
+.admin-transaction-note {
+  margin: .25rem 0 .75rem 0;
+  font-size: .85em;
+  color: #555;
+}
