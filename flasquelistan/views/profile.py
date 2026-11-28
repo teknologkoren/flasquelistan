@@ -21,7 +21,7 @@ def show_profile(user_id):
     user = models.db.get_or_404(models.User, user_id)
 
     transactions = (user.transactions
-                    .filter(models.Streque.voided.is_(False))
+                    .filter(models.Transaction.voided.is_(False))
                     .order_by(models.Transaction.timestamp.desc())
                     .limit(5))
 
@@ -206,7 +206,7 @@ def user_history(user_id):
         return flask.redirect(flask.url_for('.show_profile', user_id=user_id))
 
     transactions = (user.transactions
-                    .filter(models.Streque.voided.is_(False))
+                    .filter(models.Transaction.voided.is_(False))
                     .order_by(models.Transaction.timestamp.desc())
                     .all())
 

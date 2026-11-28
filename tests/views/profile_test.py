@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import datetime
 import io
 import os
 
@@ -685,6 +686,192 @@ class TestUserPages:
                 url_for('profile.user_nicknames', user_id=user.id)
             )
             assert response.status_code == 200
+
+
+class TestTransactionHistory:
+    def test_profile_and_history_show_all_transaction_types(self, client):
+        other = make_user()
+        article = models.Article(name='Pilsner', value=1500, standardglas=1.0)
+        models.db.session.add(article)
+        models.db.session.commit()
+
+        with logged_in(client) as user:
+            user.strequa(article, user)
+            user.admin_transaction(5000, 'Insättning PG', by_user=other)
+            models.CreditTransfer.create(
+                payer=user, payee=other, created_by=user,
+                value=2500, message='Tack för kaffet'
+            )
+            models.CreditTransfer.create(
+                payer=other, payee=user, created_by=other,
+                value=1500, message='Swish-ersättning'
+            )
+
+            expected = [
+                'Pilsner',
+                'Insättning PG',
+                f'Till {other.full_name}: Tack för kaffet',
+                f'Från {other.full_name}: Swish-ersättning',
+            ]
+
+            for endpoint in ('profile.show_profile', 'profile.user_history'):
+                response = client.get(url_for(endpoint, user_id=user.id))
+                assert response.status_code == 200
+                text = response.get_data(as_text=True)
+                for label in expected:
+                    assert label in text, f'{label!r} missing from {endpoint}'
+
+    def test_profile_and_history_hide_voided_transactions(self, client):
+        other = make_user()
+        article = models.Article(name='Giltig öl', value=1500, standardglas=1.0)
+        voided_article = models.Article(
+            name='Ångrad öl', value=1500, standardglas=1.0
+        )
+        models.db.session.add_all([article, voided_article])
+        models.db.session.commit()
+
+        with logged_in(client) as user:
+            user.strequa(article, user)
+            voided_streque = user.strequa(voided_article, user)
+            voided_streque.void_and_refund()
+
+            user.admin_transaction(3000, 'Giltig insättning', by_user=other)
+            voided_admin = user.admin_transaction(
+                4000, 'Ångrad insättning', by_user=other
+            )
+            voided_admin.void_and_refund()
+
+            models.CreditTransfer.create(
+                payer=user, payee=other, created_by=user,
+                value=1000, message='Giltig överföring'
+            )
+            voided_transfer = models.CreditTransfer.create(
+                payer=other, payee=user, created_by=other,
+                value=2000, message='Ångrad överföring'
+            )
+            voided_transfer.void()
+
+            visible = [
+                'Giltig öl',
+                'Giltig insättning',
+                'Giltig överföring',
+            ]
+            hidden = [
+                'Ångrad öl',
+                'Ångrad insättning',
+                'Ångrad överföring',
+            ]
+
+            for endpoint in ('profile.show_profile', 'profile.user_history'):
+                response = client.get(url_for(endpoint, user_id=user.id))
+                assert response.status_code == 200
+                text = response.get_data(as_text=True)
+                for label in visible:
+                    assert label in text, f'{label!r} missing from {endpoint}'
+                for label in hidden:
+                    assert label not in text, (
+                        f'voided {label!r} shown on {endpoint}'
+                    )
+
+    def test_profile_limits_to_five_newest_while_history_shows_all(
+            self, client):
+        other = make_user()
+        base = datetime.datetime(2026, 1, 1, 12, 0, 0)
+
+        with logged_in(client) as user:
+            txs = [
+                models.AdminTransaction(
+                    text='Tx 1 oldest admin',
+                    value=1000,
+                    user_id=user.id,
+                    created_by_id=other.id,
+                    timestamp=base + datetime.timedelta(minutes=1),
+                ),
+                models.Streque(
+                    text='Tx 2 streque',
+                    value=-1500,
+                    user_id=user.id,
+                    created_by_id=user.id,
+                    timestamp=base + datetime.timedelta(minutes=2),
+                ),
+                models.UserTransaction(
+                    text='Tx 3 streque pay out',
+                    value=-500,
+                    user_id=user.id,
+                    created_by_id=user.id,
+                    timestamp=base + datetime.timedelta(minutes=3),
+                ),
+                models.AdminTransaction(
+                    text='Tx 4 admin deposit',
+                    value=2000,
+                    user_id=user.id,
+                    created_by_id=other.id,
+                    timestamp=base + datetime.timedelta(minutes=4),
+                ),
+                models.UserTransaction(
+                    text='Tx 5 streque pay in',
+                    value=500,
+                    user_id=user.id,
+                    created_by_id=other.id,
+                    timestamp=base + datetime.timedelta(minutes=5),
+                ),
+                models.Streque(
+                    text='Tx 6 newest streque',
+                    value=-1000,
+                    user_id=user.id,
+                    created_by_id=user.id,
+                    timestamp=base + datetime.timedelta(minutes=6),
+                ),
+            ]
+            models.db.session.add_all(txs)
+            models.db.session.commit()
+
+            profile_text = client.get(
+                url_for('profile.show_profile', user_id=user.id)
+            ).get_data(as_text=True)
+            assert 'Tx 1 oldest admin' not in profile_text
+            for tx in txs[1:]:
+                assert tx.text in profile_text
+
+            history_text = client.get(
+                url_for('profile.user_history', user_id=user.id)
+            ).get_data(as_text=True)
+            positions = [history_text.index(tx.text) for tx in reversed(txs)]
+            assert positions == sorted(positions)
+
+    def test_admin_can_view_other_users_transactions(self, client):
+        target = make_user()
+        article = models.Article(name='Cider', value=2000, standardglas=1.0)
+        models.db.session.add(article)
+        models.db.session.commit()
+
+        with logged_in_admin(client) as admin:
+            target.strequa(article, admin)
+            target.admin_transaction(5000, 'Adminjustering', by_user=admin)
+            models.CreditTransfer.create(
+                payer=admin, payee=target, created_by=admin,
+                value=1000, message='Lån'
+            )
+
+            expected = ['Cider', 'Adminjustering', 'Lån']
+            for endpoint in ('profile.show_profile', 'profile.user_history'):
+                response = client.get(url_for(endpoint, user_id=target.id))
+                assert response.status_code == 200
+                text = response.get_data(as_text=True)
+                for label in expected:
+                    assert label in text
+
+    def test_non_admin_cannot_view_other_users_history(self, client):
+        other = make_user()
+
+        with logged_in(client):
+            response = client.get(
+                url_for('profile.user_history', user_id=other.id)
+            )
+            assert response.status_code == 302
+            assert response.headers['Location'] == url_for(
+                'profile.show_profile', user_id=other.id
+            )
 
 
 def make_jpeg():
