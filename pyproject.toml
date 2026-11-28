@@ -39,6 +39,7 @@ dependencies = [
 dev = [
     "coverage",
     "pytest",
+    "pytest-playwright",
     "pytest-xdist",
     "ruff",
 ]
@@ -56,3 +57,6 @@ select = ["E4", "E7", "E9", "F", "E722"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "*_test.py"
+markers = [
+    "browser: end-to-end tests driving a real browser (run with -m browser or tests/browser)",
+]

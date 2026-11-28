@@ -82,6 +82,16 @@ dependencies):
 
     $ node --test 'tests/js/*.test.js'
 
+Browser tests for the page JavaScript live in `tests/browser/` (Playwright
+against a local test server). Plain `pytest` skips them so unit tests stay fast
+and work without a browser. Run them with:
+
+    $ pytest -m browser
+
+or by passing a path inside `tests/browser/`. They use Playwright's bundled
+Chromium if installed (`uv run playwright install chromium`), and otherwise
+fall back to system Chrome/Chromium.
+
 ### Messure test coverage
 You can test the test coverage by running:
 
