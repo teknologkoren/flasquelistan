@@ -16,13 +16,11 @@ var QuoteFilterCore = (function () {
       .replace(/\s+/g, ' ').trim();
   }
 
-  // The searchable form of a quote. Fields are kept apart so a phrase can't
-  // match across them, e.g. the end of the text and the start of the author.
+  // The searchable form of a quote; fields are strings, '' when missing.
+  // They are kept apart so a phrase can't match across them, e.g. the end of
+  // the text and the start of the author.
   function indexQuote(id, fields) {
-    return {
-      id: id,
-      fields: fields.filter(Boolean).map(normalize),
-    };
+    return {id: id, fields: fields.map(normalize)};
   }
 
   // null for an empty query (everything matches), {id} for "#N", otherwise
