@@ -106,6 +106,10 @@
     if (e.key === 'Escape' && input.value) {
       e.preventDefault();
       reset();
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      // The list is already filtered, so Enter just leaves the box, which
+      // also hides the on-screen keyboard on phones.
+      input.blur();
     }
   });
 
