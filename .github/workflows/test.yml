@@ -29,6 +29,11 @@ jobs:
       - name: Lint
         run: uv run ruff check .
 
+      # Browser tests for page JavaScript (tests/browser/). Uses the Chrome
+      # preinstalled on ubuntu-latest (channel="chrome") with no browser download.
+      - name: Run browser tests
+        run: uv run pytest -q -m browser
+
       # Production installs without the dev group, so a runtime dependency
       # that only arrives through a dev tool (gunicorn 27 needing packaging,
       # which pytest also brings) passes the tests above but crashes the

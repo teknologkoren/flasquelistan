@@ -1,0 +1,144 @@
+"""Browser tests for streque, progressive enhancement, and history voiding
+(static/js/streque.js, static/js/common.js, static/js/history.js)."""
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from flasquelistan import models
+
+
+@pytest.fixture
+def beer(app):
+    article = models.Article(
+        weight=1,
+        name='Öl',
+        value=2000,
+        description='En kall öl.',
+        standardglas=1.0,
+        is_active=True,
+    )
+    models.db.session.add(article)
+    models.db.session.commit()
+    return article
+
+
+def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_in_page):
+    page = logged_in_page
+    page.evaluate('window.__sameDocument = true')
+
+    button = page.locator(f'#usercard-{logged_in_user.id} .streque-button').first
+    with page.expect_response(lambda r: r.url.endswith('/strequa')) as resp_info:
+        button.click()
+
+    resp = resp_info.value
+    # Check Emma right away while the 1.2 s animation is active.
+    expect(page.locator('#emma')).not_to_have_class(re.compile(r'\bhide-emma\b'))
+    assert resp.status == 200
+    assert resp.json() == {
+        'user_id': logged_in_user.id,
+        'value': -2000,
+        'balance': 48000,
+    }
+    # Clicking stayed on the same document (no full-page reload).
+    assert page.evaluate('window.__sameDocument') is True
+
+    models.db.session.expire_all()
+    user = models.db.session.get(models.User, logged_in_user.id)
+    assert user.balance == 48000
+    streque = models.Streque.query.one()
+    assert streque.text == 'Öl'
+    assert streque.voided is False
+
+
+def test_streque_error_shows_alert(beer, logged_in_user, logged_in_page):
+    page = logged_in_page
+    page.route('**/strequa', lambda route: route.fulfill(status=500, body='boom'))
+
+    with page.expect_event('dialog') as dialog_info:
+        page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
+
+    dialog = dialog_info.value
+    assert dialog.message == 'Something went wrong, reload the page and try again.'
+    dialog.accept()
+    expect(page.locator('#emma')).to_have_class(re.compile(r'\bhide-emma\b'))
+
+
+def test_js_hides_no_js_notice_and_adds_stupid_buttons(logged_in_page):
+    page = logged_in_page
+    expect(page.locator('#stupid-buttons .no-js')).to_be_hidden()
+
+    cat_button = page.locator('#stupid-buttons button.stupid-button', has_text='🐱')
+    expect(cat_button).to_be_visible()
+    cat_button.click()
+    expect(page.locator('img[src^="/static/images/stupid/cats/cat-"]')).to_have_count(1)
+
+
+def test_no_js_shows_notice_and_streque_form_still_works(
+    beer, logged_in_user, new_context, login_as
+):
+    context = new_context(java_script_enabled=False)
+    page = context.new_page()
+    login_as(page, logged_in_user)
+
+    expect(page.locator('#stupid-buttons .no-js')).to_be_visible()
+
+    page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
+    page.wait_for_load_state('load')
+
+    expect(page.locator('.flashes')).to_contain_text('Öl-streque')
+    models.db.session.expire_all()
+    user = models.db.session.get(models.User, logged_in_user.id)
+    assert user.balance == 48000
+    assert models.Streque.query.count() == 1
+
+
+def test_history_void_button_updates_dom_and_refunds(beer, logged_in_user, logged_in_page):
+    streque = logged_in_user.strequa(beer, logged_in_user)
+    assert logged_in_user.balance == 48000
+
+    page = logged_in_page
+    page.goto('/history')
+    page.evaluate('window.__sameDocument = true')
+
+    card = page.locator(f'li[id="{streque.id}"]')
+    with page.expect_response(lambda r: r.url.endswith('/void')) as resp_info:
+        card.locator('.void-button').click()
+
+    assert resp_info.value.status == 200
+    assert page.evaluate('window.__sameDocument') is True
+    expect(card.locator('.void-button')).to_have_count(0)
+    expect(card).to_contain_text('Ångrad!')
+    expect(card).to_have_css('opacity', '0.5')
+
+    models.db.session.expire_all()
+    refreshed_streque = models.db.session.get(models.Streque, streque.id)
+    refreshed_user = models.db.session.get(models.User, logged_in_user.id)
+    assert refreshed_streque.voided is True
+    assert refreshed_user.balance == 50000
+
+
+def test_history_void_failure_shows_alert_and_keeps_button(
+    beer, logged_in_user, logged_in_page
+):
+    streque = logged_in_user.strequa(beer, logged_in_user)
+
+    page = logged_in_page
+    page.goto('/history')
+
+    # Void it in the database before the click so the server rejects with 400.
+    streque.void_and_refund()
+    models.db.session.commit()
+
+    card = page.locator(f'li[id="{streque.id}"]')
+    with (
+        page.expect_response(lambda r: r.url.endswith('/void')) as resp_info,
+        page.expect_event('dialog') as dialog_info,
+    ):
+        card.locator('.void-button').click()
+
+    assert resp_info.value.status == 400
+    dialog = dialog_info.value
+    assert dialog.message == 'Something went wrong, reload the page and try again.'
+    dialog.accept()
+    expect(card.locator('.void-button')).to_be_visible()

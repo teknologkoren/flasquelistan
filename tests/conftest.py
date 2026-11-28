@@ -26,6 +26,51 @@ def _compile_translations():
 
 _compile_translations()
 
+BROWSER_TESTS_DIR = pathlib.Path(__file__).parent.resolve() / 'browser'
+
+
+def _wants_browser_tests(config):
+    """Browser tests are opt-in so plain `pytest` stays fast and works without a
+    browser. They run when `-m` is passed or a path inside `tests/browser/` is
+    targeted explicitly."""
+    args = config.invocation_params.args
+    if any(a == '-m' or (a.startswith('-m') and not a.startswith('--')) for a in args):
+        return True
+
+    invocation_dir = pathlib.Path(config.invocation_params.dir)
+    for arg in args:
+        if arg.startswith('-'):
+            continue
+        path_part = arg.split('::', 1)[0]
+        if not path_part:
+            continue
+        resolved = (invocation_dir / path_part).resolve()
+        if resolved == BROWSER_TESTS_DIR or BROWSER_TESTS_DIR in resolved.parents:
+            return True
+    return False
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        item_path = pathlib.Path(item.path).resolve()
+        if BROWSER_TESTS_DIR in item_path.parents:
+            item.add_marker(pytest.mark.browser)
+
+    if _wants_browser_tests(config):
+        return
+
+    kept = []
+    deselected = []
+    for item in items:
+        if item.get_closest_marker('browser') is not None:
+            deselected.append(item)
+        else:
+            kept.append(item)
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = kept
+
 # Base config shared by all test apps. Test modules that need extra
 # settings compose with it: `{**BASE_TEST_CONFIG, ...overrides...}`.
 BASE_TEST_CONFIG = {
