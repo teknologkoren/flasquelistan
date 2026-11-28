@@ -58,7 +58,7 @@
         <td class="reject">
           <form method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-            <button class="confirm" formaction="{{ url_for('strequeadmin.reject_pending_nickname', change_id=change.id) }}">{{ _("Neka") }}</button>
+            <button class="confirm" data-confirm="{{ _('Är du säker?') }}" formaction="{{ url_for('strequeadmin.reject_pending_nickname', change_id=change.id) }}">{{ _("Neka") }}</button>
           </form>
         </td>
       </tr>
