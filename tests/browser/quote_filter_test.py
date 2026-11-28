@@ -11,7 +11,9 @@ FAKE_NOW = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
 
 
 def _pause_clock(page):
-    page.clock.install(time=FAKE_NOW)
+    # Install earlier than FAKE_NOW so a Date.now() read between calls cannot
+    # advance the fake clock past the pause target.
+    page.clock.install(time=FAKE_NOW - datetime.timedelta(seconds=60))
     page.clock.pause_at(FAKE_NOW)
 
 
@@ -33,7 +35,7 @@ def quotes(app):
         models.Quote(
             id=12,
             text='Sista kvällen på turnén.',
-            who='Cecilia Ek',
+            who=None,  # exercises missing .quote-who element in quoteFilter.js
             timestamp=datetime.datetime(2023, 5, 20, 21, 0),
         ),
     ]
@@ -105,12 +107,17 @@ def test_url_query_applied_on_load_debounced_updates_and_reload(quotes, logged_i
     expect(_quote_card(page, 11)).to_be_hidden()
     expect(_quote_card(page, 12)).to_be_hidden()
 
-    # Typing filters immediately, while ?q= waits for the 300 ms debounce.
-    search.fill('ost')
+    # Typing filters immediately; a second keystroke before 300 ms restarts the timer.
+    search.fill('os')
     expect(_quote_card(page, 11)).to_be_visible()
     expect(_quote_card(page, 1)).to_be_hidden()
     page.clock.run_for(200)
-    assert 'q=glogg' in page.url
+    expect(page).to_have_url(re.compile(r'/quotes/\?q=glogg$'))
+
+    search.fill('ost')
+    page.clock.run_for(200)
+    # 400 ms after 'os', but only 200 ms after 'ost': URL still hasn't updated.
+    expect(page).to_have_url(re.compile(r'/quotes/\?q=glogg$'))
 
     page.clock.run_for(100)
     expect(page).to_have_url(re.compile(r'/quotes/\?q=ost$'))
@@ -120,6 +127,12 @@ def test_url_query_applied_on_load_debounced_updates_and_reload(quotes, logged_i
     expect(search).to_have_value('ost')
     expect(_quote_card(page, 11)).to_be_visible()
     expect(_quote_card(page, 1)).to_be_hidden()
+
+    # Clearing via typing removes ?q= after the debounce.
+    search.fill('   ')
+    expect(_quote_card(page, 1)).to_be_visible()
+    page.clock.run_for(300)
+    expect(page).to_have_url(re.compile(r'/quotes/$'))
 
 
 def test_pagehide_flushes_pending_url_update_before_navigation(quotes, logged_in_page):
@@ -131,7 +144,7 @@ def test_pagehide_flushes_pending_url_update_before_navigation(quotes, logged_in
     search.fill('glogg')
     expect(_quote_card(page, 1)).to_be_visible()
     expect(_quote_card(page, 11)).to_be_hidden()
-    assert 'q=' not in page.url
+    expect(page).to_have_url(re.compile(r'/quotes/$'))
 
     # Navigate away before the 300 ms timer fires; pagehide must flush ?q=.
     page.goto('/')
@@ -178,6 +191,15 @@ def test_back_and_forward_keep_filter_in_sync(quotes, logged_in_page):
     expect(_quote_card(page, 1)).to_be_visible()
     expect(_quote_card(page, 11)).to_be_hidden()
 
+    # Typing and navigating Back within 300 ms cancels the pending timer in readUrl(),
+    # so it cannot overwrite the entry we returned to with a stale ?q=.
+    search.fill('ost')
+    page.go_back()
+    expect(page).to_have_url(re.compile(r'/quotes/$'))
+    page.clock.run_for(300)
+    expect(page).to_have_url(re.compile(r'/quotes/$'))
+    expect(search).to_have_value('')
+
 
 def test_enter_escape_clear_and_permalink_hash_preservation(quotes, logged_in_page):
     page = logged_in_page
@@ -214,7 +236,7 @@ def test_enter_escape_clear_and_permalink_hash_preservation(quotes, logged_in_pa
     expect(page).to_have_url(re.compile(r'/quotes/$'))
     expect(_quote_card(page, 1)).to_be_visible()
 
-    # With an empty box on a permalink, neither "Rensa" nor Escape drops #quote-11.
+    # With an empty box on a hash permalink, neither "Rensa" nor Escape drops #quote-11.
     page.goto('/quotes/#quote-11')
     expect(page).to_have_url(re.compile(r'/quotes/#quote-11$'))
     clear_btn.click()
@@ -224,7 +246,14 @@ def test_enter_escape_clear_and_permalink_hash_preservation(quotes, logged_in_pa
     expect(page).to_have_url(re.compile(r'/quotes/#quote-11$'))
 
 
-def test_permalink_scrolls_target_quote_into_view(app, logged_in_page):
+def test_permalink_lands_on_target_quote_and_search_drops_hash(app, logged_in_page):
+    """End-to-end check that a mid-list permalink lands aligned at the top of
+    the viewport (not offset by the revealed search box), a hidden permalink
+    target is not scrolled to, and starting a search drops the hash.
+
+    Note: headless Chromium runs deferred scripts before its initial fragment
+    scroll, so this checks the end-to-end permalink alignment rather than
+    isolating quoteFilter.js's scrollIntoView() fallback from native scrolling."""
     base_time = datetime.datetime(2025, 1, 1, 12, 0)
     models.db.session.add_all([
         models.Quote(
@@ -239,21 +268,27 @@ def test_permalink_scrolls_target_quote_into_view(app, logged_in_page):
 
     page = logged_in_page
     _pause_clock(page)
-    page.goto('/quotes/#quote-1')
+    page.goto('/quotes/#quote-15')
     expect(page.locator('#quote-filter-box')).to_be_visible()
 
-    # Quotes are newest-first, so #quote-1 is at the bottom and must be scrolled into view.
+    # Mid-list #quote-15 should align right at the top of the viewport.
     metrics = page.evaluate("""() => {
-        const rect = document.getElementById('quote-1').getBoundingClientRect();
-        return { scrollY: window.scrollY, top: rect.top, innerHeight: window.innerHeight };
+        const rect = document.getElementById('quote-15').getBoundingClientRect();
+        return { scrollY: window.scrollY, top: rect.top };
     }""")
     assert metrics['scrollY'] > 0
-    assert 0 <= metrics['top'] < metrics['innerHeight']
+    assert abs(metrics['top']) < 5
 
-    # Starting a search drops the #quote-1 hash once the URL updates.
-    page.locator('#quote-filter').fill('nummer 1 ')
+    # Starting a search drops the #quote-15 hash once the URL updates.
+    page.locator('#quote-filter').fill('nummer 15')
     page.clock.run_for(300)
-    expect(page).to_have_url(re.compile(r'/quotes/\?q=nummer\+1\+$'))
+    expect(page).to_have_url(re.compile(r'/quotes/\?q=nummer\+15$'))
+
+    # When ?q= hides the hash target, the page stays at the top.
+    page.goto('/quotes/?q=nummer+29#quote-15')
+    expect(_quote_card(page, 29)).to_be_visible()
+    expect(_quote_card(page, 15)).to_be_hidden()
+    assert page.evaluate('window.scrollY') == 0
 
 
 def test_no_js_keeps_quote_filter_box_hidden(quotes, logged_in_user, new_context, login_as):

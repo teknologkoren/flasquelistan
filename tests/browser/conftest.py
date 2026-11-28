@@ -14,6 +14,42 @@ from tests.conftest import BASE_TEST_CONFIG, fresh_database
 from tests.helpers import make_user
 
 
+class _TrackedIterable:
+    """WSGI response wrapper whose close() always decrements active count once,
+    even if the server closes it before starting iteration."""
+
+    def __init__(self, iterable, on_done):
+        self._iterable = iterable
+        self._iterator = None
+        self._on_done = on_done
+        self._closed = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self._iterator is None:
+            self._iterator = iter(self._iterable)
+        try:
+            return next(self._iterator)
+        except StopIteration:
+            self.close()
+            raise
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if hasattr(self._iterable, 'close'):
+                self._iterable.close()
+        finally:
+            self._on_done()
+
+
 class _RequestTracker:
     """WSGI wrapper so teardown can wait for in-flight Werkzeug worker threads
     before resetting the database or unwinding per-test mocks."""
@@ -37,18 +73,7 @@ class _RequestTracker:
         except BaseException:
             self._done()
             raise
-
-        def _iter():
-            try:
-                yield from iterable
-            finally:
-                try:
-                    if hasattr(iterable, 'close'):
-                        iterable.close()
-                finally:
-                    self._done()
-
-        return _iter()
+        return _TrackedIterable(iterable, self._done)
 
     def wait_until_idle(self, timeout=5.0):
         deadline = time.monotonic() + timeout
@@ -63,14 +88,15 @@ class _RequestTracker:
 
 
 def _has_bundled_headless_shell(chromium_executable):
-    """Check for Playwright's sibling chromium_headless_shell install."""
-    chromium_dir = chromium_executable.parent.parent
-    if not chromium_dir.name.startswith('chromium-'):
-        return False
-    shell_dir = chromium_dir.parent / chromium_dir.name.replace(
-        'chromium-', 'chromium_headless_shell-', 1
-    )
-    return shell_dir.is_dir() and any(shell_dir.iterdir())
+    """Check for Playwright's sibling chromium_headless_shell install across
+    Linux, macOS (.app bundle), and Windows directory layouts."""
+    for parent in chromium_executable.parents:
+        if parent.name.startswith('chromium-'):
+            shell_dir = parent.parent / parent.name.replace(
+                'chromium-', 'chromium_headless_shell-', 1
+            )
+            return shell_dir.is_dir() and any(shell_dir.iterdir())
+    return False
 
 
 @pytest.fixture(scope='session')
