@@ -10,12 +10,14 @@ from tests.helpers import make_user
 
 
 @pytest.fixture
-def fake_discord(app, monkeypatch):
+def fake_discord(app, monkeypatch, _request_tracker):
     for key, value in DISCORD_CONFIG.items():
         monkeypatch.setitem(app.config, key, value)
     fake = FakeDiscord()
     with mock.patch('flasquelistan.discord.requests.request', side_effect=fake):
         yield fake
+        # Drain any in-flight server requests before removing the Discord patch.
+        _request_tracker.wait_until_idle()
 
 
 @pytest.fixture

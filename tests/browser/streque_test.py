@@ -41,7 +41,8 @@ def _observe_emma_shown(page):
 
 def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_in_page):
     page = logged_in_page
-    page.clock.install(time=FAKE_NOW)
+    # Install slightly before FAKE_NOW so pause_at never falls behind a clock read.
+    page.clock.install(time=FAKE_NOW - datetime.timedelta(seconds=60))
     page.clock.pause_at(FAKE_NOW)
     page.evaluate('window.__sameDocument = true')
 

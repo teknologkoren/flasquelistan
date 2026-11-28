@@ -51,7 +51,10 @@ def _wants_browser_tests(config):
         if _is_browser_path((invocation_dir / path_part).resolve()):
             return True
 
-    if config.option.lf and config.cache:
+    if (
+        (getattr(config.option, 'lf', False) or getattr(config.option, 'ff', False))
+        and getattr(config, 'cache', None) is not None
+    ):
         lastfailed = config.cache.get('cache/lastfailed', {})
         for nodeid in lastfailed:
             path_part = nodeid.split('::', 1)[0]
@@ -59,6 +62,27 @@ def _wants_browser_tests(config):
                 return True
 
     return False
+
+
+def _clean_playwright_output(config):
+    output = config.getoption('--output', default=None)
+    if output:
+        output_dir = pathlib.Path(output)
+        if output_dir.exists():
+            shutil.rmtree(output_dir, ignore_errors=True)
+
+
+def pytest_sessionstart(session):
+    """Under pytest-xdist, clean Playwright's output directory once on the
+    controller before workers start so workers don't race or leave stale files."""
+    config = session.config
+    if hasattr(config, 'workerinput'):
+        return
+    if not getattr(config.option, 'numprocesses', None):
+        return
+    markexpr = config.option.markexpr or ''
+    if _wants_browser_tests(config) and not re.search(r'\bnot\s+browser\b', markexpr):
+        _clean_playwright_output(config)
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -83,19 +107,24 @@ def pytest_collection_modifyitems(config, items):
         items[:] = kept
 
 
+@pytest.hookimpl(trylast=True)
+def pytest_collection_finish(session):
+    """Record whether any browser test survived final -m/-k filtering."""
+    session.config._has_browser_tests = any(
+        item.get_closest_marker('browser') is not None for item in session.items
+    )
+
+
 @pytest.fixture(scope='session', autouse=True)
 def delete_output_dir(pytestconfig):
     """Keep pytest-playwright's autouse cleanup from wiping test-results/
-    during plain unit-test runs, and avoid worker races under pytest-xdist."""
-    if not _wants_browser_tests(pytestconfig):
-        return
+    during unit-only runs (including `-m 'not browser'`), and skip on xdist
+    workers (the controller cleans once in pytest_sessionstart)."""
     if hasattr(pytestconfig, 'workerinput'):
         return
-    output = pytestconfig.getoption('--output', default=None)
-    if output:
-        output_dir = pathlib.Path(output)
-        if output_dir.exists():
-            shutil.rmtree(output_dir, ignore_errors=True)
+    if not getattr(pytestconfig, '_has_browser_tests', False):
+        return
+    _clean_playwright_output(pytestconfig)
 
 # Base config shared by all test apps. Test modules that need extra
 # settings compose with it: `{**BASE_TEST_CONFIG, ...overrides...}`.
