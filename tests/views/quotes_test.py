@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import re
 
 from flask import url_for
 
@@ -22,14 +23,9 @@ class TestQuotesPage():
             text = response.get_data(as_text=True)
 
             assert 'No quotes yet!' in text
-
-    def test_no_search_box_without_quotes(self, client):
-        with logged_in(client):
-            response = client.get(url_for('quotes.index'))
-            text = response.get_data(as_text=True)
-
+            # Nothing to search, so no search box and no scripts for it.
             assert 'id="quote-filter"' not in text
-            assert 'quoteFilter.js' not in text
+            assert 'quoteFilter' not in text
 
     def test_search_box(self, client):
         models.db.session.add(models.Quote(text="Ni!", who="Knights"))
@@ -42,21 +38,10 @@ class TestQuotesPage():
             assert 'quoteFilterCore.js' in text
             assert 'quoteFilter.js' in text
             # Hidden until the script has set it up.
-            assert 'id="quote-filter-box" class="quote-filter" hidden' in text
+            assert re.search(r'<div id="quote-filter-box"[^>]*\shidden[\s>]', text)
             assert 'id="quote-filter"' in text
             # The count template keeps placeholders for the script to fill.
             assert 'data-template="Visar {shown} av {total} citat"' in text
-
-    def test_single_quote_page_has_no_search_box(self, client):
-        quote = models.Quote(text="Ni!", who="Knights")
-        models.db.session.add(quote)
-        models.db.session.commit()
-
-        with logged_in(client):
-            response = client.get(url_for('quotes.quote', quote_id=quote.id))
-            text = response.get_data(as_text=True)
-
-            assert 'id="quote-filter"' not in text
 
 
 class TestQuoteViews:
@@ -105,6 +90,8 @@ class TestQuoteViews:
 
             assert response.status_code == 200
             assert quote.text in text
+            # The search box is only on the list.
+            assert 'id="quote-filter"' not in text
 
     def test_unknown_quote_404(self, client):
         with logged_in(client):

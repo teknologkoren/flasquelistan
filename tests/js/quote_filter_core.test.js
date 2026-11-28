@@ -7,13 +7,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('../../flasquelistan/static/js/quoteFilterCore.js');
 
-// [id, text, who, when], like the fields of a card on the page.
+// [id, text, who, when], as quoteFilter.js reads them from a card: the author
+// without the "– " in front, and '' when there is none.
 const QUOTES = [
   [1, 'Kom igen, testa citaten, det blir kul!', 'Någon, om Strequelistan',
     '02 november 2016, 18:00'],
   [3, 'much quote, such fun', 'shibe', '07 oktober 2025, 06:00'],
+  [5, 'Vi kom #3 i tävlingen', 'Märta', '01 januari 2020, 12:00'],
   [33, 'Mer ÖL åt\nkören!', 'Kålle', '\n      14 maj 2023, 21:30\n    '],
-  [339, 'Glögg är gott', null, 'före tidens början...'],
+  [339, 'Glögg är gott', '', 'före tidens början...'],
 ].map(([id, ...fields]) => core.indexQuote(id, fields));
 
 function search(raw) {
@@ -29,7 +31,7 @@ test('normalize ignores case and accents, and collapses whitespace', () => {
 test('an empty or blank query matches everything', () => {
   assert.equal(core.parseQuery(''), null);
   assert.equal(core.parseQuery('   '), null);
-  assert.deepEqual(search(''), [1, 3, 33, 339]);
+  assert.deepEqual(search(''), [1, 3, 5, 33, 339]);
 });
 
 test('matches part of a word, ignoring case and accents', () => {
@@ -72,6 +74,7 @@ test('matches the date as it is shown', () => {
 
 test('#N matches exactly that quote number', () => {
   assert.deepEqual(core.parseQuery('#3'), { id: 3 });
+  // Not quote 5, which has "#3" in its text.
   assert.deepEqual(search('#3'), [3]);
   assert.deepEqual(search('#33'), [33]);
   assert.deepEqual(search(' #339 '), [339]);
@@ -82,10 +85,6 @@ test('#N matches exactly that quote number', () => {
 test('anything else with # is an ordinary phrase', () => {
   assert.deepEqual(core.parseQuery('#'), { phrase: '#' });
   assert.deepEqual(core.parseQuery('#3 fun'), { phrase: '#3 fun' });
-  assert.deepEqual(search('#3 fun'), []);
-});
-
-test('quotes without an author are indexed fine', () => {
-  assert.deepEqual(QUOTES.find((q) => q.id === 339).fields,
-    ['glogg ar gott', 'fore tidens borjan...']);
+  assert.deepEqual(search('#'), [5]);
+  assert.deepEqual(search('#3 i'), [5]);
 });
