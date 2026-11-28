@@ -19,7 +19,7 @@
 
     {% if group %}
     <div class="form-entry">
-      <button class="confirm" formaction="{{ url_for('strequeadmin.remove_group', group_id=group.id) }}">{{ _("Ta bort grupp") }}</button>
+      <button class="confirm" data-confirm="{{ _('Är du säker?') }}" formaction="{{ url_for('strequeadmin.remove_group', group_id=group.id) }}">{{ _("Ta bort grupp") }}</button>
     </div>
     {% endif %}
 

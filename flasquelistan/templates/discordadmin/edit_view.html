@@ -58,7 +58,7 @@
 
     {% if view %}
     <div class="form-entry">
-      <button class="confirm" formaction="{{ url_for('discordadmin.remove_view', view_id=view.id) }}">{{ _("Ta bort vy") }}</button>
+      <button class="confirm" data-confirm="{{ _('Är du säker?') }}" formaction="{{ url_for('discordadmin.remove_view', view_id=view.id) }}">{{ _("Ta bort vy") }}</button>
     </div>
     {% endif %}
   </form>

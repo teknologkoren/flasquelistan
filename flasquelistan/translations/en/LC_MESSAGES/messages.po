@@ -404,7 +404,7 @@ msgid "Lägg till"
 msgstr "Add"
 
 #: templates/add_quote.html:15 templates/discordadmin/edit_view.html:56
-#: templates/edit_api_key.html:44 templates/edit_profile.html:43
+#: templates/edit_api_key.html:45 templates/edit_profile.html:43
 #: templates/strequeadmin/add_user.html:20
 #: templates/strequeadmin/confirm_bulk_transactions.html:59
 #: templates/strequeadmin/edit_article.html:30
@@ -526,34 +526,43 @@ msgstr ""
 msgid "Logga in med Discord"
 msgstr "Log in with Discord"
 
-#: templates/discord.html:44
+#: templates/discord.html:43 templates/discordadmin/edit_view.html:61
+#: templates/edit_api_key.html:29 templates/show_profile.html:227
+#: templates/strequeadmin/edit_article.html:25
+#: templates/strequeadmin/edit_group.html:22
+#: templates/strequeadmin/edit_quote.html:20
+#: templates/strequeadmin/nicknames.html:61
+msgid "Är du säker?"
+msgstr "Are you sure?"
+
+#: templates/discord.html:45
 msgid "Ta bort mitt Discord-konto från Streque"
 msgstr "Remove my Discord account from Streque"
 
-#: templates/discord.html:50
+#: templates/discord.html:51
 msgid "Frågor och svar"
 msgstr "Questions and answers"
 
-#: templates/discord.html:51
+#: templates/discord.html:52
 msgid "Det fungerar inte, vad ska jag ta mig till?"
 msgstr "It's not working, what should I do?"
 
-#: templates/discord.html:53
+#: templates/discord.html:54
 msgid "Kontakta"
 msgstr "Contact"
 
-#: templates/discord.html:53
+#: templates/discord.html:54
 #, fuzzy
 msgid ""
 "via valfritt kommunikationsmedel,\n"
 "     så får du hjälp!"
 msgstr "via any means of communication, and they will help you!"
 
-#: templates/discord.html:57
+#: templates/discord.html:58
 msgid "Min Streque-profil har fel Discord-användarnamn, vad ska jag göra?"
 msgstr "My Streque profile has the wrong Discord username, what should I do?"
 
-#: templates/discord.html:59
+#: templates/discord.html:60
 msgid ""
 "Om du har bytt användarnamn på Discord sedan du kopplade ditt konto till "
 "Streque så\n"
@@ -566,7 +575,7 @@ msgstr ""
 "solve this, click on \"Log in with Discord\" above and redo the "
 "connection process."
 
-#: templates/discord.html:64
+#: templates/discord.html:65
 msgid ""
 "OBS: notera att det användarnamn som visas här är det du valde när du "
 "skapade ditt\n"
@@ -590,11 +599,11 @@ msgstr "Create"
 msgid "API-nyckel"
 msgstr "API key"
 
-#: templates/edit_api_key.html:33
+#: templates/edit_api_key.html:34
 msgid "Ta bort API-nyckel"
 msgstr "Delete API key"
 
-#: templates/edit_api_key.html:37
+#: templates/edit_api_key.html:38
 msgid ""
 "Denna nyckel är redan kopplad till transaktioner och kan därför ej "
 "raderas."
@@ -602,9 +611,9 @@ msgstr ""
 "This key cannot be deleted, as it has already been used to make "
 "transactions."
 
-#: templates/discordadmin/edit_view.html:56 templates/edit_api_key.html:44
+#: templates/discordadmin/edit_view.html:56 templates/edit_api_key.html:45
 #: templates/edit_profile.html:43 templates/show_profile.html:126
-#: templates/show_profile.html:144 templates/show_profile.html:222
+#: templates/show_profile.html:144 templates/show_profile.html:224
 #: templates/strequeadmin/add_user.html:19
 #: templates/strequeadmin/edit_article.html:30
 #: templates/strequeadmin/edit_group.html:27
@@ -624,13 +633,13 @@ msgstr "Manage API keys"
 msgid "Profilbilder genom tiderna"
 msgstr "Profile pictures through the ages"
 
-#: templates/history.html:20 templates/show_profile.html:252
+#: templates/history.html:20 templates/show_profile.html:256
 #: templates/user_history.html:39
 msgid "Streckat genom "
 msgstr "Transaction entered by "
 
 #: templates/history.html:44 templates/layout.html:23
-#: templates/show_profile.html:231
+#: templates/show_profile.html:235
 msgid "Historik"
 msgstr "History"
 
@@ -837,24 +846,28 @@ msgstr "Adjusts the balance directly — not deducted from your own account."
 msgid "Justerar ditt saldo direkt."
 msgstr "Adjusts your balance directly."
 
-#: templates/show_profile.html:191
+#: templates/show_profile.html:192
+msgid "Är du säker på att du vill utföra en admintransaktion?"
+msgstr "Are you sure you want to submit an admin transaction?"
+
+#: templates/show_profile.html:193
 msgid "Utför admintransaktion"
 msgstr "Submit admin transaction"
 
-#: templates/show_profile.html:204
+#: templates/show_profile.html:206
 msgid "Uppladdade profilbilder"
 msgstr "Uploaded profile pictures"
 
-#: templates/show_profile.html:224 templates/strequeadmin/requests.html:31
+#: templates/show_profile.html:228 templates/strequeadmin/requests.html:31
 #: views/discord_admin.py:185
 msgid "Ta bort"
 msgstr "Delete"
 
-#: templates/show_profile.html:233
+#: templates/show_profile.html:237
 msgid "All historik"
 msgstr "All history"
 
-#: templates/show_profile.html:261
+#: templates/show_profile.html:265
 msgid "Det är tomt här, strequa mer!"
 msgstr "It's empty here, strequa more!"
 

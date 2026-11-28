@@ -17,7 +17,7 @@
     {{ form_entry(form.timestamp, placeholder='yyyy-MM-ddTHH:mm') }}
 
     <div class="form-entry">
-      <button class="confirm" formaction="{{ url_for('strequeadmin.remove_quote', quote_id=quote.id) }}">{{ _("Ta bort citat") }}</button>
+      <button class="confirm" data-confirm="{{ _('Är du säker?') }}" formaction="{{ url_for('strequeadmin.remove_quote', quote_id=quote.id) }}">{{ _("Ta bort citat") }}</button>
     </div>
 
     <div class="form-entry">

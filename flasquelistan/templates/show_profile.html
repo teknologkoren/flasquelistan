@@ -188,7 +188,9 @@
         {{ admin_transaction_form.csrf_token }}
         {{ form_entry(admin_transaction_form.value) }}
         {{ form_entry(admin_transaction_form.text) }}
-        <button class="confirm" aria-describedby="admin-transaction-note">{{ _("Utför admintransaktion") }}</button>
+        <button class="confirm"
+                data-confirm="{{ _('Är du säker på att du vill utföra en admintransaktion?') }}"
+                aria-describedby="admin-transaction-note">{{ _("Utför admintransaktion") }}</button>
       </fieldset>
     </form>
     {% endif %}
@@ -221,7 +223,9 @@
           <div class="submit">
               <button>{{ _("Spara") }}</button>
               {% if user == current_user or current_user.is_admin %}
-              <button class="confirm" formaction="{{ url_for('profile.delete_profile_picture', user_id=user.id) }}">{{ _("Ta bort") }}</button>
+              <button class="confirm"
+                      data-confirm="{{ _('Är du säker?') }}"
+                      formaction="{{ url_for('profile.delete_profile_picture', user_id=user.id) }}">{{ _("Ta bort") }}</button>
               {% endif %}
         </fieldset>
       </div>

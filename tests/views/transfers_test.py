@@ -333,6 +333,7 @@ class TestTransferViews:
             assert 'class="admin-transaction"' in page
             assert 'Justerar saldot direkt – dras inte från ditt eget konto.' in page
             assert 'class="confirm"' in page
+            assert 'data-confirm="Är du säker på att du vill utföra en admintransaktion?"' in page
             assert 'Utför admintransaktion' in page
             # Admin form uses distinct IDs so labels don't collide with Streque Pay's #value.
             assert page.count('id="value"') == 1
@@ -355,6 +356,7 @@ class TestTransferViews:
             page_en = response_en.get_data(as_text=True)
             assert 'Adjusts your balance directly.' in page_en
             assert 'Submit admin transaction' in page_en
+            assert 'data-confirm="Are you sure you want to submit an admin transaction?"' in page_en
 
     def test_admin_transaction_form_hidden_for_non_admin(self, client):
         """Regular users do not see the admin transaction form."""
