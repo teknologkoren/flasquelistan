@@ -53,12 +53,17 @@ def test_swish_button_builds_url_with_amount_and_message(payee, logged_in_page):
     }
 
 
-def test_swish_button_omits_small_or_empty_amount(payee, logged_in_page):
+@pytest.mark.parametrize('amount,message', [
+    ('0.50', ''),
+    ('', '   '),
+])
+def test_swish_button_omits_small_or_empty_amount(payee, logged_in_page, amount, message):
     page = logged_in_page
     _stub_swish(page)
 
     page.goto(f'/profile/{payee.id}/')
-    page.locator('form[action="/transfer"] [name="value"]').fill('0.50')
+    page.locator('form[action="/transfer"] [name="value"]').fill(amount)
+    page.locator('form[action="/transfer"] [name="message"]').fill(message)
     with page.expect_response(SWISH_PATTERN) as resp_info:
         page.locator('.swish-pay-button').click()
 

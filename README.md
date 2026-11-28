@@ -83,8 +83,8 @@ dependencies):
     $ node --test 'tests/js/*.test.js'
 
 Browser tests for the page JavaScript live in `tests/browser/` (Playwright
-against a local test server). Plain `pytest` skips them so unit tests stay fast
-and work without a browser. Run them with:
+against a local test server). Plain `pytest` deselects them so unit tests stay
+fast and work without a browser. Run them with:
 
     $ pytest -m browser
 

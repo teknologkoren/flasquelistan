@@ -120,15 +120,17 @@ def test_filter_by_phone_number(directory, logged_in_page):
     expect(_card(page, users['kalle'])).to_be_hidden()
 
 
-def test_filter_escapes_regex_metacharacters(directory, logged_in_page):
+@pytest.mark.parametrize('query', ['.*', '[a-z]', '(asa)', '[', '('])
+def test_filter_escapes_regex_metacharacters(directory, logged_in_page, query):
     page = logged_in_page
     groups = directory['groups']
-    filter_input = page.locator('#user-filter')
 
-    for query in ('.*', '[a-z]', '(asa)'):
-        filter_input.fill(query)
-        expect(_group(page, groups['sopranos'])).to_be_hidden()
-        expect(_group(page, groups['basses'])).to_be_hidden()
+    expect(_group(page, groups['sopranos'])).to_be_visible()
+    expect(_group(page, groups['basses'])).to_be_visible()
+
+    page.locator('#user-filter').fill(query)
+    expect(_group(page, groups['sopranos'])).to_be_hidden()
+    expect(_group(page, groups['basses'])).to_be_hidden()
 
 
 def test_clear_button_restores_all_users_and_groups(directory, logged_in_page):
