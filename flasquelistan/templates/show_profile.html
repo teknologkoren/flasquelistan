@@ -176,12 +176,19 @@
 
     {% if current_user.is_admin %}
     <form method="POST" action="{{ url_for('transfers.admin_transaction', user_id=user.id) }}">
-      <fieldset>
-          <legend>{{ _("Admintransaktion") }}</legend>
+      <fieldset class="admin-transaction">
+        <legend>{{ _("Admintransaktion") }}</legend>
+        <p class="admin-transaction-note" id="admin-transaction-note">
+          {% if current_user != user %}
+          {{ _("Justerar saldot direkt – dras inte från ditt eget konto.") }}
+          {% else %}
+          {{ _("Justerar ditt saldo direkt.") }}
+          {% endif %}
+        </p>
         {{ admin_transaction_form.csrf_token }}
         {{ form_entry(admin_transaction_form.value) }}
         {{ form_entry(admin_transaction_form.text) }}
-        <button>{{ _("Skicka") }}</button>
+        <button class="confirm" aria-describedby="admin-transaction-note">{{ _("Utför admintransaktion") }}</button>
       </fieldset>
     </form>
     {% endif %}

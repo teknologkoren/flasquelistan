@@ -411,14 +411,18 @@ class DateRangeForm(flask_wtf.FlaskForm):
 class UserTransactionForm(flask_wtf.FlaskForm):
     value = fields.DecimalField(
         _l('Transaktionsvärde'),
+        id='admin-transaction-value',
         render_kw={'step': .01, 'min': -10000, 'max': 10000},
         validators=[
             validators.NumberRange(min=-10000, max=10000),
         ])
 
-    text = fields.StringField(_l('Meddelande'), validators=[
-        validators.Length(max=50)
-    ])
+    text = fields.StringField(
+        _l('Meddelande'),
+        id='admin-transaction-text',
+        validators=[
+            validators.Length(max=50)
+        ])
 
 
 def BulkTransactionFormFactory(only_active=True):

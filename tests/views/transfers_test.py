@@ -314,3 +314,62 @@ class TestTransferViews:
             notification = models.Notification.query.filter_by(
                 type='admintransaction', user_id=user.id).one()
             assert notification.text.startswith('Insättning!')
+
+    def test_admin_transaction_form_rendered_for_admin(self, client):
+        """Admins see the visually distinct admin form with confirmation."""
+        with logged_in_admin(client):
+            user = models.User(
+                email='payee@python.tld',
+                first_name='John',
+                last_name='Cleese',
+            )
+            models.db.session.add(user)
+            models.db.session.commit()
+
+            response = client.get(f'/profile/{user.id}/')
+            assert response.status_code == 200
+            page = response.get_data(as_text=True)
+
+            assert 'class="admin-transaction"' in page
+            assert 'Justerar saldot direkt – dras inte från ditt eget konto.' in page
+            assert 'class="confirm"' in page
+            assert 'Utför admintransaktion' in page
+            # Admin form uses distinct IDs so labels don't collide with Streque Pay's #value.
+            assert page.count('id="value"') == 1
+            assert 'for="admin-transaction-value"' in page
+            assert 'id="admin-transaction-value"' in page
+            assert 'for="admin-transaction-text"' in page
+            assert 'id="admin-transaction-text"' in page
+
+    def test_admin_transaction_form_on_own_profile_and_english(self, client):
+        """Own profile uses self-directed note; English translations render."""
+        with logged_in_admin(client) as admin:
+            response = client.get(f'/profile/{admin.id}/')
+            assert response.status_code == 200
+            page = response.get_data(as_text=True)
+            assert 'Justerar ditt saldo direkt.' in page
+            assert 'dras inte från ditt eget konto' not in page
+
+            response_en = client.get(f'/profile/{admin.id}/?lang=en')
+            assert response_en.status_code == 200
+            page_en = response_en.get_data(as_text=True)
+            assert 'Adjusts your balance directly.' in page_en
+            assert 'Submit admin transaction' in page_en
+
+    def test_admin_transaction_form_hidden_for_non_admin(self, client):
+        """Regular users do not see the admin transaction form."""
+        with logged_in(client):
+            user = models.User(
+                email='payee@python.tld',
+                first_name='John',
+                last_name='Cleese',
+            )
+            models.db.session.add(user)
+            models.db.session.commit()
+
+            response = client.get(f'/profile/{user.id}/')
+            assert response.status_code == 200
+            page = response.get_data(as_text=True)
+
+            assert 'class="admin-transaction"' not in page
+            assert 'Utför admintransaktion' not in page

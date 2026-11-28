@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-16 00:45+0000\n"
+"POT-Creation-Date: 2026-11-28 15:12+0000\n"
 "PO-Revision-Date: 2022-11-04 17:35+0100\n"
 "Last-Translator: \n"
 "Language: en\n"
@@ -175,7 +175,7 @@ msgstr "First name"
 msgid "Efternamn"
 msgstr "Last name"
 
-#: forms.py:305 forms.py:497 templates/api_keys.html:34
+#: forms.py:305 forms.py:501 templates/api_keys.html:34
 #: templates/api_keys.html:59 templates/strequeadmin/articles.html:15
 #: templates/strequeadmin/articles.html:38 templates/strequeadmin/users.html:25
 #: templates/strequeadmin/users.html:56
@@ -209,17 +209,17 @@ msgstr "New nickname"
 msgid "Meddelande till QM"
 msgstr "Message to QM"
 
-#: forms.py:356 forms.py:569 templates/layout.html:33 templates/quote.html:9
+#: forms.py:356 forms.py:573 templates/layout.html:33 templates/quote.html:9
 #: templates/quotes.html:51 templates/strequeadmin/index.html:38
 #: templates/strequeadmin/quotes.html:10 templates/strequeadmin/quotes.html:14
 msgid "Citat"
 msgstr "Quotes"
 
-#: forms.py:357 forms.py:570
+#: forms.py:357 forms.py:574
 msgid "Max 150 tecken."
 msgstr "Max 150 characters."
 
-#: forms.py:363 forms.py:577 templates/strequeadmin/quotes.html:15
+#: forms.py:363 forms.py:581 templates/strequeadmin/quotes.html:15
 msgid "Upphovsman"
 msgstr "Originator"
 
@@ -247,12 +247,12 @@ msgstr "From"
 msgid "Till"
 msgstr "To"
 
-#: forms.py:413 forms.py:442 templates/strequeadmin/bulk_transactions.html:28
+#: forms.py:413 forms.py:446 templates/strequeadmin/bulk_transactions.html:28
 #: templates/strequeadmin/confirm_bulk_transactions.html:21
 msgid "Transaktionsvärde"
 msgstr "Transaction amount"
 
-#: forms.py:419 forms.py:449 forms.py:554
+#: forms.py:421 forms.py:453 forms.py:558
 #: templates/strequeadmin/bulk_transactions.html:29
 #: templates/strequeadmin/confirm_bulk_transactions.html:22
 #: templates/strequeadmin/requests.html:19
@@ -260,7 +260,7 @@ msgstr "Transaction amount"
 msgid "Meddelande"
 msgstr "Message"
 
-#: forms.py:437 forms.py:463 forms.py:504 forms.py:526 forms.py:594
+#: forms.py:441 forms.py:467 forms.py:508 forms.py:530 forms.py:598
 #: templates/api_keys.html:29 templates/paperlist.html:31
 #: templates/strequeadmin/articles.html:10
 #: templates/strequeadmin/groups.html:10
@@ -269,59 +269,59 @@ msgstr "Message"
 msgid "Namn"
 msgstr "Name"
 
-#: forms.py:468 templates/strequeadmin/articles.html:11
+#: forms.py:472 templates/strequeadmin/articles.html:11
 msgid "Pris"
 msgstr "Price"
 
-#: forms.py:477
+#: forms.py:481
 msgid "Standardglas"
 msgstr "Standard units"
 
-#: forms.py:485 templates/strequeadmin/articles.html:13
+#: forms.py:489 templates/strequeadmin/articles.html:13
 msgid "Beskrivning"
 msgstr "Description"
 
-#: forms.py:486
+#: forms.py:490
 msgid "Vilka produkter som ingår och/eller beskrivning. Markdown."
 msgstr "Which products that's included and/or a description. Markdown."
 
-#: forms.py:490 forms.py:509 forms.py:537
+#: forms.py:494 forms.py:513 forms.py:541
 #: templates/strequeadmin/articles.html:14
 #: templates/strequeadmin/groups.html:11
 msgid "Sorteringsvikt"
 msgstr "Sorting weight"
 
-#: forms.py:491 forms.py:510 forms.py:538
+#: forms.py:495 forms.py:514 forms.py:542
 msgid "Heltal. En högre vikt stiger."
 msgstr "Integer. Higher values floats."
 
-#: forms.py:498
+#: forms.py:502
 msgid "Produkten är synlig och går att strequa på."
 msgstr "The product is visible and it is possible to buy it."
 
-#: forms.py:516
+#: forms.py:520
 msgid "Aktiva medlemmar?"
 msgstr "Active members?"
 
-#: forms.py:517
+#: forms.py:521
 msgid "Medlemmar i denna grupp hanteras som aktiva körmedlemmar."
 msgstr "Members of this group are handled as active choir members."
 
-#: forms.py:519
+#: forms.py:523
 msgid "Synka med Discord?"
 msgstr "Sync with Discord?"
 
-#: forms.py:520
+#: forms.py:524
 msgid "Medlemmar i denna grupp får automatiskt en roll med samma namn i Discord."
 msgstr ""
 "Members of this group automatically get a role with the same name in "
 "Discord."
 
-#: forms.py:531 templates/discordadmin/index.html:13 views/discord_admin.py:170
+#: forms.py:535 templates/discordadmin/index.html:13 views/discord_admin.py:170
 msgid "Ömsesidigt uteslutande"
 msgstr "Mutually exclusive"
 
-#: forms.py:532
+#: forms.py:536
 msgid ""
 "Den som läggs till i en av rollerna tas som standard bort från vyns "
 "övriga roller. Kan slås av tillfälligt vid redigering."
@@ -329,35 +329,35 @@ msgstr ""
 "By default, adding someone to one of the roles removes them from the "
 "view's other roles. Can be turned off temporarily while editing."
 
-#: forms.py:544 templates/discordadmin/index.html:12
+#: forms.py:548 templates/discordadmin/index.html:12
 msgid "Roller"
 msgstr "Roles"
 
-#: forms.py:559 templates/strequeadmin/stats.html:58
+#: forms.py:563 templates/strequeadmin/stats.html:58
 msgid "Summa"
 msgstr "Amount"
 
-#: forms.py:583 templates/strequeadmin/quotes.html:16
+#: forms.py:587 templates/strequeadmin/quotes.html:16
 msgid "Tid"
 msgstr "Time"
 
-#: forms.py:584
+#: forms.py:588
 msgid "Tidszon UTC."
 msgstr "Time zone UTC."
 
-#: forms.py:595
+#: forms.py:599
 msgid "Max 50 tecken"
 msgstr "Max 50 characters"
 
-#: forms.py:601
+#: forms.py:605
 msgid "Detta namn används redan."
 msgstr "This name is already used."
 
-#: forms.py:604 templates/api_keys.html:30
+#: forms.py:608 templates/api_keys.html:30
 msgid "Kort namn"
 msgstr "Short name"
 
-#: forms.py:605
+#: forms.py:609
 msgid ""
 "Max 10 tecken. Kommer att visas intill transaktioner gjorda med nyckeln. "
 "Om fältet lämnas tomt ser transaktionerna ut som vanligt. Ska helst vara "
@@ -367,27 +367,27 @@ msgstr ""
 " If the field is left empty, the transactions will look as usual. Should "
 "preferably be an emoji. 🤩"
 
-#: forms.py:611
+#: forms.py:615
 msgid "Aktiverad?"
 msgstr "Enabled?"
 
-#: forms.py:613
+#: forms.py:617
 msgid "Om du inaktiverar nyckeln så går den inte att använda."
 msgstr "If you disable the key, it will not be possible to use it."
 
-#: forms.py:614
+#: forms.py:618
 msgid "Adminprivilegier?"
 msgstr "Admin privileges?"
 
-#: forms.py:615
+#: forms.py:619
 msgid "OBS: gäller endast så länge du själv är admin."
 msgstr "NOTE: only applies as long as you're still an admin."
 
-#: forms.py:616
+#: forms.py:620
 msgid "Återställ nyckel"
 msgstr "Reset key"
 
-#: forms.py:617
+#: forms.py:621
 msgid ""
 "Kryssa i om du vill generera en ny nyckel. VARNING: din gamla nyckel "
 "kommer att sluta fungera."
@@ -604,7 +604,7 @@ msgstr ""
 
 #: templates/discordadmin/edit_view.html:56 templates/edit_api_key.html:44
 #: templates/edit_profile.html:43 templates/show_profile.html:126
-#: templates/show_profile.html:144 templates/show_profile.html:215
+#: templates/show_profile.html:144 templates/show_profile.html:222
 #: templates/strequeadmin/add_user.html:19
 #: templates/strequeadmin/edit_article.html:30
 #: templates/strequeadmin/edit_group.html:27
@@ -624,13 +624,13 @@ msgstr "Manage API keys"
 msgid "Profilbilder genom tiderna"
 msgstr "Profile pictures through the ages"
 
-#: templates/history.html:20 templates/show_profile.html:245
+#: templates/history.html:20 templates/show_profile.html:252
 #: templates/user_history.html:39
 msgid "Streckat genom "
 msgstr "Transaction entered by "
 
 #: templates/history.html:44 templates/layout.html:23
-#: templates/show_profile.html:224
+#: templates/show_profile.html:231
 msgid "Historik"
 msgstr "History"
 
@@ -802,7 +802,6 @@ msgstr "Streque Pay"
 
 #: templates/auth/register.html:22 templates/auth/reset.html:15
 #: templates/auth/reset_token.html:15 templates/show_profile.html:157
-#: templates/show_profile.html:184
 #: templates/strequeadmin/bulk_transactions.html:54
 #: templates/strequeadmin/confirm_bulk_transactions.html:59
 #: templates/strequeadmin/spam.html:33 templates/transfer_standalone.html:30
@@ -830,20 +829,32 @@ msgstr "Create link"
 msgid "Admintransaktion"
 msgstr "Admin transaction"
 
-#: templates/show_profile.html:197
+#: templates/show_profile.html:183
+msgid "Justerar saldot direkt – dras inte från ditt eget konto."
+msgstr "Adjusts the balance directly — not deducted from your own account."
+
+#: templates/show_profile.html:185
+msgid "Justerar ditt saldo direkt."
+msgstr "Adjusts your balance directly."
+
+#: templates/show_profile.html:191
+msgid "Utför admintransaktion"
+msgstr "Submit admin transaction"
+
+#: templates/show_profile.html:204
 msgid "Uppladdade profilbilder"
 msgstr "Uploaded profile pictures"
 
-#: templates/show_profile.html:217 templates/strequeadmin/requests.html:31
+#: templates/show_profile.html:224 templates/strequeadmin/requests.html:31
 #: views/discord_admin.py:185
 msgid "Ta bort"
 msgstr "Delete"
 
-#: templates/show_profile.html:226
+#: templates/show_profile.html:233
 msgid "All historik"
 msgstr "All history"
 
-#: templates/show_profile.html:254
+#: templates/show_profile.html:261
 msgid "Det är tomt här, strequa mer!"
 msgstr "It's empty here, strequa more!"
 
