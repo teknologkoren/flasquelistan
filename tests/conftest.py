@@ -1,4 +1,6 @@
 import pathlib
+import re
+import shutil
 from contextlib import contextmanager
 
 import pytest
@@ -29,24 +31,33 @@ _compile_translations()
 BROWSER_TESTS_DIR = pathlib.Path(__file__).parent.resolve() / 'browser'
 
 
+def _is_browser_path(path):
+    return path == BROWSER_TESTS_DIR or BROWSER_TESTS_DIR in path.parents
+
+
 def _wants_browser_tests(config):
     """Browser tests are opt-in so plain `pytest` stays fast and works without a
-    browser. They run when `-m` is passed or a path inside `tests/browser/` is
-    targeted explicitly."""
-    args = config.invocation_params.args
-    if any(a == '-m' or (a.startswith('-m') and not a.startswith('--')) for a in args):
+    browser. They run when `-m` mentions `browser`, when a path inside
+    `tests/browser/` is targeted explicitly, or when `--lf` reruns a failed
+    browser test."""
+    if re.search(r'\bbrowser\b', config.option.markexpr or ''):
         return True
 
     invocation_dir = pathlib.Path(config.invocation_params.dir)
-    for arg in args:
-        if arg.startswith('-'):
-            continue
+    for arg in config.args:
         path_part = arg.split('::', 1)[0]
         if not path_part:
             continue
-        resolved = (invocation_dir / path_part).resolve()
-        if resolved == BROWSER_TESTS_DIR or BROWSER_TESTS_DIR in resolved.parents:
+        if _is_browser_path((invocation_dir / path_part).resolve()):
             return True
+
+    if config.option.lf and config.cache:
+        lastfailed = config.cache.get('cache/lastfailed', {})
+        for nodeid in lastfailed:
+            path_part = nodeid.split('::', 1)[0]
+            if _is_browser_path((pathlib.Path(config.rootpath) / path_part).resolve()):
+                return True
+
     return False
 
 
@@ -70,6 +81,21 @@ def pytest_collection_modifyitems(config, items):
     if deselected:
         config.hook.pytest_deselected(items=deselected)
         items[:] = kept
+
+
+@pytest.fixture(scope='session', autouse=True)
+def delete_output_dir(pytestconfig):
+    """Keep pytest-playwright's autouse cleanup from wiping test-results/
+    during plain unit-test runs, and avoid worker races under pytest-xdist."""
+    if not _wants_browser_tests(pytestconfig):
+        return
+    if hasattr(pytestconfig, 'workerinput'):
+        return
+    output = pytestconfig.getoption('--output', default=None)
+    if output:
+        output_dir = pathlib.Path(output)
+        if output_dir.exists():
+            shutil.rmtree(output_dir, ignore_errors=True)
 
 # Base config shared by all test apps. Test modules that need extra
 # settings compose with it: `{**BASE_TEST_CONFIG, ...overrides...}`.

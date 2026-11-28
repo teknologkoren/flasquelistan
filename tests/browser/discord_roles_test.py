@@ -5,7 +5,7 @@ import pytest
 from playwright.sync_api import expect
 
 from flasquelistan import models
-from tests.fake_discord import DISCORD_CONFIG, FakeDiscord
+from tests.fake_discord import DISCORD_CONFIG, FakeDiscord, Response
 from tests.helpers import make_user
 
 
@@ -63,12 +63,16 @@ def _column(page, role_name):
     return page.locator('section.dr-column', has=page.locator('.dr-role-name', has_text=role_name))
 
 
+def _member_names(col):
+    return col.locator('> ul.dr-members > li.dr-member .dr-name')
+
+
 def test_loads_columns_members_and_pool(editor_page):
     page = editor_page
 
-    expect(_column(page, 'SG1').locator('.dr-member')).to_contain_text(['Anna Andersson'])
-    expect(_column(page, 'SG2').locator('.dr-member')).to_contain_text(['Bertil Berg'])
-    expect(_column(page, 'SG3').locator('.dr-member')).to_contain_text(['Old bass'])
+    expect(_member_names(_column(page, 'SG1'))).to_have_text(['Anna Andersson'])
+    expect(_member_names(_column(page, 'SG2'))).to_have_text(['Bertil Berg'])
+    expect(_member_names(_column(page, 'SG3'))).to_have_text(['Old bass'])
 
     # Exclusive views start with the unassigned pool open.
     pool = page.locator('details.dr-pool')
@@ -98,28 +102,49 @@ def test_autocomplete_move_persists_in_local_storage_undo_and_discard(editor_pag
     sg1 = _column(page, 'SG1')
     sg2 = _column(page, 'SG2')
     expect(sg1.locator('.dr-count')).to_have_text('1 → 0')
-    expect(sg1.locator('.dr-removed-section .dr-member')).to_contain_text(['Anna Andersson'])
+    expect(_member_names(sg1)).to_have_count(0)
+    expect(sg1.locator('.dr-removed-section .dr-name')).to_have_text(['Anna Andersson'])
     expect(sg2.locator('.dr-count')).to_have_text('1 → 2')
-    expect(sg2.locator('.dr-member.dr-added')).to_contain_text(['Anna Andersson'])
+    expect(_member_names(sg2)).to_have_text(['Anna Andersson', 'Bertil Berg'])
+    expect(sg2.locator('.dr-member.dr-added .dr-name')).to_have_text(['Anna Andersson'])
     expect(page.locator('.dr-footer')).to_contain_text('sparat i webbläsaren')
 
     # Pending edits survive a full page reload via localStorage.
     page.reload()
     expect(page.locator('.dr-columns')).to_be_visible()
-    expect(sg1.locator('.dr-removed-section .dr-member')).to_contain_text(['Anna Andersson'])
-    expect(sg2.locator('.dr-member.dr-added')).to_contain_text(['Anna Andersson'])
+    expect(sg1.locator('.dr-removed-section .dr-name')).to_have_text(['Anna Andersson'])
+    expect(sg2.locator('.dr-member.dr-added .dr-name')).to_have_text(['Anna Andersson'])
 
     # Undo in exclusive mode restores SG1 without removing SG2 (flagged with +SG2).
     sg1.locator('.dr-removed-section button[aria-label="Ångra"]').click()
     expect(sg1.locator('.dr-removed-section')).to_have_count(0)
     expect(sg1.locator('.dr-member', has_text='Anna Andersson')).to_contain_text('+SG2')
-    expect(sg2.locator('.dr-member.dr-added')).to_contain_text(['Anna Andersson'])
+    expect(sg2.locator('.dr-member.dr-added .dr-name')).to_have_text(['Anna Andersson'])
 
-    # Discard resets all pending edits after confirming.
-    page.once('dialog', lambda d: d.accept())
-    page.locator('.dr-footer').get_by_role('button', name='Ångra alla').click()
+    # Dismissing the discard confirmation keeps pending edits intact.
+    discard_btn = page.locator('.dr-footer').get_by_role('button', name='Ångra alla')
+    dialogs = []
+
+    def dismiss_once(dialog):
+        dialogs.append(dialog.message)
+        dialog.dismiss()
+
+    page.once('dialog', dismiss_once)
+    discard_btn.click()
+    assert dialogs == ['Ångra alla ändringar?']
+    expect(sg2.locator('.dr-member.dr-added .dr-name')).to_have_text(['Anna Andersson'])
+
+    # Accepting the confirmation resets all pending edits.
+    def accept_once(dialog):
+        dialogs.append(dialog.message)
+        dialog.accept()
+
+    page.once('dialog', accept_once)
+    discard_btn.click()
+    assert dialogs == ['Ångra alla ändringar?', 'Ångra alla ändringar?']
     expect(page.locator('.dr-footer')).to_contain_text('Inga ändringar')
-    expect(sg2.locator('.dr-member.dr-added')).to_have_count(0)
+    expect(_member_names(sg1)).to_have_text(['Anna Andersson'])
+    expect(_member_names(sg2)).to_have_text(['Bertil Berg'])
 
 
 def test_menu_move_review_drift_warning_and_apply(fake_discord, editor_page):
@@ -153,8 +178,51 @@ def test_menu_move_review_drift_warning_and_apply(fake_discord, editor_page):
     review.get_by_role('button', name='Stäng').click()
     expect(review).to_have_count(0)
     expect(page.locator('.dr-footer')).to_contain_text('Inga ändringar')
-    expect(_column(page, 'SG2').locator('.dr-member')).to_contain_text(['Anna Andersson', 'Bertil Berg'])
-    expect(_column(page, 'SG3').locator('.dr-member')).to_contain_text(['Bertil Berg', 'Old bass'])
+    expect(_member_names(_column(page, 'SG1'))).to_have_count(0)
+    expect(_member_names(_column(page, 'SG2'))).to_have_text(['Anna Andersson', 'Bertil Berg'])
+    expect(_member_names(_column(page, 'SG3'))).to_have_text(['Bertil Berg', 'Old bass'])
+
+
+def test_apply_partial_failure_keeps_failed_change_pending(fake_discord, editor_page):
+    page = editor_page
+
+    # Remove both Anna (101) from SG1 and Old bass (103) from SG3.
+    _column(page, 'SG1').locator('.dr-member', has_text='Anna Andersson').locator('button[aria-label="Ta bort"]').click()
+    _column(page, 'SG3').locator('.dr-member', has_text='Old bass').locator('button[aria-label="Ta bort"]').click()
+
+    # First Discord write (Anna, key '101') fails; second (Old bass, key '103') succeeds.
+    fake_discord.write_responses = [Response({'message': 'Missing Permissions'}, 403)]
+
+    page.locator('.dr-footer').get_by_role('button', name='Granska…').click()
+    review = page.locator('dialog.dr-review')
+    expect(review).to_be_visible()
+    review.get_by_role('button', name='Bekräfta').click()
+
+    expect(review).to_contain_text('Klart: 1 av 2 ändrade.')
+    expect(review.locator('.dr-error')).to_contain_text('Anna Andersson')
+    expect(review.locator('.dr-error')).to_contain_text('403 error')
+
+    review.get_by_role('button', name='Stäng').click()
+    expect(review).to_have_count(0)
+
+    # Old bass's removal was applied and retired; Anna's failed removal stays pending.
+    expect(_member_names(_column(page, 'SG3'))).to_have_count(0)
+    expect(_column(page, 'SG3').locator('.dr-removed-section')).to_have_count(0)
+    expect(_column(page, 'SG1').locator('.dr-removed-section .dr-name')).to_have_text(['Anna Andersson'])
+    expect(page.locator('.dr-footer')).to_contain_text('1 ändringar för 1 personer')
+
+
+def test_toolbar_filter_highlights_matches_and_keeps_focus(editor_page):
+    page = editor_page
+    filter_input = page.locator('.dr-toolbar .dr-filter')
+
+    filter_input.click()
+    page.keyboard.type('majs')
+    expect(filter_input).to_have_value('majs')
+    expect(filter_input).to_be_focused()
+
+    expect(page.locator('.dr-member.dr-match .dr-name')).to_have_text(['Anna Andersson'])
+    expect(_column(page, 'SG2').locator('.dr-member.dr-match')).to_have_count(0)
 
 
 def test_paste_dialog_headings_escape_in_search_and_apply(editor_page):
@@ -185,7 +253,7 @@ def test_paste_dialog_headings_escape_in_search_and_apply(editor_page):
     apply_btn.click()
 
     expect(dialog).to_have_count(0)
-    expect(_column(page, 'SG1').locator('.dr-member.dr-added')).to_contain_text(['Bertil Berg'])
-    expect(_column(page, 'SG1').locator('.dr-removed-section .dr-member')).to_contain_text(['Anna Andersson'])
-    expect(_column(page, 'SG2').locator('.dr-member.dr-added')).to_contain_text(['Anna Andersson'])
-    expect(_column(page, 'SG2').locator('.dr-removed-section .dr-member')).to_contain_text(['Bertil Berg'])
+    expect(_member_names(_column(page, 'SG1'))).to_have_text(['Bertil Berg'])
+    expect(_column(page, 'SG1').locator('.dr-removed-section .dr-name')).to_have_text(['Anna Andersson'])
+    expect(_member_names(_column(page, 'SG2'))).to_have_text(['Anna Andersson'])
+    expect(_column(page, 'SG2').locator('.dr-removed-section .dr-name')).to_have_text(['Bertil Berg'])

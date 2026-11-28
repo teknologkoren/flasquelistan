@@ -1,10 +1,13 @@
 """In-memory stand-in for the Discord HTTP API, shared by view and browser tests."""
+import threading
+
 import requests
 
 from flasquelistan import discord
 
 API = discord.DEFAULT_API_BASE_URL
 DISCORD_CONFIG = {
+    'DISCORD_API_BASE_URL': API,
     'DISCORD_BOT_SECRET': 'bot-secret',
     'DISCORD_GUILD_ID': 'guild1',
     'DISCORD_ACTIVE_ROLE_ID': 'role-active',
@@ -69,8 +72,13 @@ class FakeDiscord:
         self.fail_reads = False
         # If set, returned for every GET instead of the real answer.
         self.read_response = None
+        self._lock = threading.Lock()
 
     def __call__(self, method, url, headers=None, timeout=None, params=None, json=None):
+        with self._lock:
+            return self._handle(method, url, headers, timeout, params, json)
+
+    def _handle(self, method, url, headers=None, timeout=None, params=None, json=None):
         assert timeout, "every Discord request needs a timeout"
         assert headers['Authorization'] == 'Bot bot-secret'
         path = url[len(API):]

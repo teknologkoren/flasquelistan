@@ -1,11 +1,14 @@
 """Browser tests for streque, progressive enhancement, and history voiding
 (static/js/streque.js, static/js/common.js, static/js/history.js)."""
+import datetime
 import re
 
 import pytest
 from playwright.sync_api import expect
 
 from flasquelistan import models
+
+FAKE_NOW = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
 
 
 @pytest.fixture
@@ -23,8 +26,23 @@ def beer(app):
     return article
 
 
+def _observe_emma_shown(page):
+    """Record whether #emma ever loses its hide-emma class."""
+    page.evaluate("""() => {
+        window.__emmaShown = false;
+        const emma = document.getElementById('emma');
+        new MutationObserver(() => {
+            if (!emma.classList.contains('hide-emma')) {
+                window.__emmaShown = true;
+            }
+        }).observe(emma, { attributes: true, attributeFilter: ['class'] });
+    }""")
+
+
 def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_in_page):
     page = logged_in_page
+    page.clock.install(time=FAKE_NOW)
+    page.clock.pause_at(FAKE_NOW)
     page.evaluate('window.__sameDocument = true')
 
     button = page.locator(f'#usercard-{logged_in_user.id} .streque-button').first
@@ -32,8 +50,6 @@ def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_i
         button.click()
 
     resp = resp_info.value
-    # Check Emma right away while the 1.2 s animation is active.
-    expect(page.locator('#emma')).not_to_have_class(re.compile(r'\bhide-emma\b'))
     assert resp.status == 200
     assert resp.json() == {
         'user_id': logged_in_user.id,
@@ -43,7 +59,13 @@ def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_i
     # Clicking stayed on the same document (no full-page reload).
     assert page.evaluate('window.__sameDocument') is True
 
-    models.db.session.expire_all()
+    # Fake clock eliminates wall-clock flakiness on Emma's 1.2 s auto-hide timer.
+    emma = page.locator('#emma')
+    expect(emma).not_to_have_class(re.compile(r'\bhide-emma\b'))
+    page.clock.run_for(1200)
+    expect(emma).to_have_class(re.compile(r'\bhide-emma\b'))
+
+    models.db.session.rollback()
     user = models.db.session.get(models.User, logged_in_user.id)
     assert user.balance == 48000
     streque = models.Streque.query.one()
@@ -53,15 +75,32 @@ def test_streque_button_posts_ajax_and_updates_db(beer, logged_in_user, logged_i
 
 def test_streque_error_shows_alert(beer, logged_in_user, logged_in_page):
     page = logged_in_page
+    _observe_emma_shown(page)
     page.route('**/strequa', lambda route: route.fulfill(status=500, body='boom'))
 
     with page.expect_event('dialog') as dialog_info:
         page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
 
     dialog = dialog_info.value
-    assert dialog.message == 'Something went wrong, reload the page and try again.'
+    message = dialog.message
     dialog.accept()
-    expect(page.locator('#emma')).to_have_class(re.compile(r'\bhide-emma\b'))
+    assert message == 'Something went wrong, reload the page and try again.'
+    assert page.evaluate('window.__emmaShown') is False
+
+
+def test_streque_network_error_shows_alert(beer, logged_in_user, logged_in_page):
+    page = logged_in_page
+    _observe_emma_shown(page)
+    page.route('**/strequa', lambda route: route.abort())
+
+    with page.expect_event('dialog') as dialog_info:
+        page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
+
+    dialog = dialog_info.value
+    message = dialog.message
+    dialog.accept()
+    assert message == 'Something went wrong, reload the page and try again.'
+    assert page.evaluate('window.__emmaShown') is False
 
 
 def test_js_hides_no_js_notice_and_adds_stupid_buttons(logged_in_page):
@@ -69,9 +108,16 @@ def test_js_hides_no_js_notice_and_adds_stupid_buttons(logged_in_page):
     expect(page.locator('#stupid-buttons .no-js')).to_be_hidden()
 
     cat_button = page.locator('#stupid-buttons button.stupid-button', has_text='🐱')
+    confetti_button = page.locator('#stupid-buttons button.stupid-button', has_text='🎉')
     expect(cat_button).to_be_visible()
+    expect(confetti_button).to_be_visible()
+
     cat_button.click()
     expect(page.locator('img[src^="/static/images/stupid/cats/cat-"]')).to_have_count(1)
+
+    # Exercises the vendored confetti library and confirms it runs without page errors.
+    confetti_button.click()
+    expect(page.locator('canvas')).to_have_count(1)
 
 
 def test_no_js_shows_notice_and_streque_form_still_works(
@@ -83,11 +129,12 @@ def test_no_js_shows_notice_and_streque_form_still_works(
 
     expect(page.locator('#stupid-buttons .no-js')).to_be_visible()
 
-    page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
-    page.wait_for_load_state('load')
+    with page.expect_response(lambda r: r.url.endswith('/strequa')) as resp_info:
+        page.locator(f'#usercard-{logged_in_user.id} .streque-button').first.click()
+    assert resp_info.value.status == 302
 
     expect(page.locator('.flashes')).to_contain_text('Öl-streque')
-    models.db.session.expire_all()
+    models.db.session.rollback()
     user = models.db.session.get(models.User, logged_in_user.id)
     assert user.balance == 48000
     assert models.Streque.query.count() == 1
@@ -111,7 +158,7 @@ def test_history_void_button_updates_dom_and_refunds(beer, logged_in_user, logge
     expect(card).to_contain_text('Ångrad!')
     expect(card).to_have_css('opacity', '0.5')
 
-    models.db.session.expire_all()
+    models.db.session.rollback()
     refreshed_streque = models.db.session.get(models.Streque, streque.id)
     refreshed_user = models.db.session.get(models.User, logged_in_user.id)
     assert refreshed_streque.voided is True
@@ -128,7 +175,6 @@ def test_history_void_failure_shows_alert_and_keeps_button(
 
     # Void it in the database before the click so the server rejects with 400.
     streque.void_and_refund()
-    models.db.session.commit()
 
     card = page.locator(f'li[id="{streque.id}"]')
     with (
@@ -137,8 +183,9 @@ def test_history_void_failure_shows_alert_and_keeps_button(
     ):
         card.locator('.void-button').click()
 
-    assert resp_info.value.status == 400
     dialog = dialog_info.value
-    assert dialog.message == 'Something went wrong, reload the page and try again.'
+    message = dialog.message
     dialog.accept()
+    assert resp_info.value.status == 400
+    assert message == 'Something went wrong, reload the page and try again.'
     expect(card.locator('.void-button')).to_be_visible()
