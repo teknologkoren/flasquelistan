@@ -113,10 +113,9 @@
     }
   });
 
-  clear.addEventListener('click', function () {
-    reset();
-    input.focus();
-  });
+  // No refocusing the box: "Rensa" is for getting the whole list back, and
+  // on a phone the keyboard would pop up over it.
+  clear.addEventListener('click', reset);
 
   window.addEventListener('popstate', readUrl);
 
