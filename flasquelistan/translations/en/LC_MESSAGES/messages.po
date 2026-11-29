@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-29 10:27+0000\n"
+"POT-Creation-Date: 2026-11-29 12:03+0000\n"
 "PO-Revision-Date: 2022-11-04 17:35+0100\n"
 "Last-Translator: \n"
 "Language: en\n"
@@ -687,7 +687,7 @@ msgstr "Mark all as read"
 msgid "Alla citat"
 msgstr "All quotes"
 
-#: templates/quotes.html:21 templates/quotes.html:83
+#: templates/quotes.html:21 templates/quotes.html:80
 msgid "före tidens början..."
 msgstr "before time itself..."
 
@@ -723,19 +723,6 @@ msgstr "No quotes match your search."
 #: templates/quotes.html:79
 msgid "Hoppa till datum"
 msgstr "Jump to date"
-
-#: templates/quotes.html:80
-msgid "← dra vänster för finjustering"
-msgstr "← drag left for fine control"
-
-#: templates/quotes.html:81
-#, python-format
-msgid "Finjustering %(speed)s"
-msgstr "Fine control %(speed)s"
-
-#: templates/quotes.html:82
-msgid "→ tillbaka mot datumlisten"
-msgstr "→ back to date rail"
 
 #: templates/show_profile.html:18
 msgid "Fler bilder"

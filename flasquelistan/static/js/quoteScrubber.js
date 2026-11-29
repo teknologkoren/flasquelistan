@@ -23,14 +23,10 @@
   var TARGET_SCROLL_PX_PER_DRAG_PX = 1.5;
   var MIN_TICK_SPACING_PX = 24;
   var MOBILE_IDLE_DELAY_MS = 1800;
-  var FLASH_DURATION_MS = 1100;
 
   var locale = root.dataset.locale || 'sv';
   var labels = {
     nav: root.dataset.labelNav || 'Hoppa till datum',
-    hintFine: root.dataset.hintFine || '← dra vänster för finjustering',
-    fineTemplate: root.dataset.labelFine || 'Finjustering {speed}',
-    returning: root.dataset.labelReturn || '→ tillbaka mot datumlisten',
     undated: root.dataset.labelUndated || 'före tidens början...',
   };
 
@@ -63,16 +59,7 @@
   root.innerHTML =
     '<div class="qs-overlay" aria-hidden="true">' +
       '<svg class="qs-tether"></svg>' +
-      '<div class="qs-bubble">' +
-        '<div class="qs-bubble-main">' +
-          '<span class="qs-bubble-date"></span>' +
-          '<span class="qs-bubble-id"></span>' +
-        '</div>' +
-        '<div class="qs-bubble-meter">' +
-          '<span class="qs-meter-track"><span class="qs-meter-fill"></span></span>' +
-          '<span class="qs-meter-label"></span>' +
-        '</div>' +
-      '</div>' +
+      '<div class="qs-bubble"></div>' +
       '<div class="qs-pointer-dot"></div>' +
     '</div>' +
     '<div class="qs-rail" role="slider" tabindex="0" aria-orientation="vertical"' +
@@ -93,10 +80,6 @@
   var overlay = root.querySelector('.qs-overlay');
   var tetherSvg = root.querySelector('.qs-tether');
   var bubble = root.querySelector('.qs-bubble');
-  var bubbleDate = root.querySelector('.qs-bubble-date');
-  var bubbleId = root.querySelector('.qs-bubble-id');
-  var meterFill = root.querySelector('.qs-meter-fill');
-  var meterLabel = root.querySelector('.qs-meter-label');
   var pointerDot = root.querySelector('.qs-pointer-dot');
 
   var rail = root.querySelector('.qs-rail');
@@ -116,10 +99,8 @@
       var parsed = core.parseIsoDate(card.dataset.date || '');
       var whenEl = card.querySelector('.quote-when');
       var whenText = whenEl ? whenEl.textContent.trim() : '';
-      var idNum = card.id.replace(/^quote-/, '');
       return {
         card: card,
-        idLabel: idNum ? '#' + idNum : '',
         year: parsed ? parsed.year : null,
         shortDate: formatShortDate(parsed, whenText),
       };
@@ -154,8 +135,6 @@
   var idleTimer = null;
   var scrollRaf = null;
   var resizeRaf = null;
-  var flashedCard = null;
-  var flashTimer = null;
 
   function isCompact() {
     return compactMq ? compactMq.matches : window.innerWidth <= 920;
@@ -211,24 +190,6 @@
     tetherSvg.innerHTML = '';
   }
 
-  function flashCard(card) {
-    if (flashedCard) {
-      flashedCard.classList.remove('quote-scrubber-target');
-      clearTimeout(flashTimer);
-    }
-    flashedCard = card || null;
-    if (!flashedCard) {
-      return;
-    }
-    flashedCard.classList.add('quote-scrubber-target');
-    flashTimer = setTimeout(function () {
-      if (flashedCard) {
-        flashedCard.classList.remove('quote-scrubber-target');
-        flashedCard = null;
-      }
-    }, FLASH_DURATION_MS);
-  }
-
   function scheduleIdleHide() {
     clearTimeout(idleTimer);
     if (!isCompact() || scrubbing) {
@@ -264,7 +225,6 @@
       var top = entry.card.getBoundingClientRect().top + scrollY;
       visibleItems.push({
         card: entry.card,
-        idLabel: entry.idLabel,
         year: entry.year,
         shortDate: entry.shortDate,
         top: top,
@@ -280,7 +240,7 @@
     root.hidden = !shouldShow;
     if (!shouldShow) {
       if (scrubbing) {
-        finishScrub(false);
+        finishScrub();
       }
       clearOverlay();
       return;
@@ -351,30 +311,12 @@
     var compact = isCompact();
     var touchLike = compact || activePointerType === 'touch';
 
-    bubbleDate.textContent = item.shortDate;
-    bubbleId.textContent = item.idLabel;
-    meterFill.style.width = Math.round(opts.u * 100) + '%';
-
-    if (opts.active) {
-      if (opts.returning) {
-        meterLabel.textContent = labels.returning;
-      } else if (opts.u <= 0.01) {
-        meterLabel.textContent = '1× · ' + labels.hintFine;
-      } else {
-        meterLabel.textContent = labels.fineTemplate.replace(
-          '{speed}',
-          core.formatSpeed(opts.gain)
-        );
-      }
-    } else {
-      meterLabel.textContent = '';
-    }
-
+    bubble.textContent = item.shortDate;
     bubble.classList.add('is-visible');
     bubble.classList.toggle('is-active', opts.active);
 
-    var bw = bubble.offsetWidth || 140;
-    var bh = bubble.offsetHeight || 36;
+    var bw = bubble.offsetWidth || 100;
+    var bh = bubble.offsetHeight || 28;
     var trackCenterX = railRight - 7 - ovLeft;
     var yS = trackYFromRatio(opts.s);
     var yR = trackYFromRatio(opts.r);
@@ -521,8 +463,6 @@
       s: startS,
       r: r0,
       u: u0,
-      gain: 1,
-      returning: false,
       active: true,
       clientX: e.clientX,
       effClientY: effY,
@@ -545,8 +485,6 @@
         s: hoverR,
         r: hoverR,
         u: 0,
-        gain: 1,
-        returning: false,
         active: false,
         clientX: e.clientX,
         effClientY: e.clientY,
@@ -592,8 +530,6 @@
       s: next.s,
       r: r,
       u: u,
-      gain: next.gain,
-      returning: next.returning,
       active: true,
       clientX: e.clientX,
       effClientY: effY,
@@ -601,11 +537,10 @@
     });
   }
 
-  function finishScrub(highlight) {
+  function finishScrub() {
     if (!scrubbing) {
       return;
     }
-    var finalItem = scrubState ? quoteAtRatio(scrubState.s) : null;
     scrubbing = false;
     scrubState = null;
     dragGeom = null;
@@ -618,9 +553,6 @@
     root.classList.remove('is-scrubbing');
     document.documentElement.classList.remove('quote-scrubbing');
     clearOverlay();
-    if (highlight && finalItem) {
-      flashCard(finalItem.card);
-    }
     if (needsRemeasure) {
       needsRemeasure = false;
       measureAndRenderTicks();
@@ -637,18 +569,12 @@
   });
   rail.addEventListener('pointerup', function (e) {
     if (scrubbing && (activePointerId === null || e.pointerId === activePointerId)) {
-      finishScrub(true);
+      finishScrub();
     }
   });
-  rail.addEventListener('pointercancel', function () {
-    finishScrub(false);
-  });
-  rail.addEventListener('lostpointercapture', function () {
-    finishScrub(false);
-  });
-  thumb.addEventListener('lostpointercapture', function () {
-    finishScrub(false);
-  });
+  rail.addEventListener('pointercancel', finishScrub);
+  rail.addEventListener('lostpointercapture', finishScrub);
+  thumb.addEventListener('lostpointercapture', finishScrub);
 
   // Keyboard navigation on the slider rail.
   rail.addEventListener('keydown', function (e) {
@@ -677,9 +603,6 @@
     applyScrubScroll(nextR);
     var item = quoteAtRatio(nextR);
     updateThumbAndAria(nextR, item);
-    if (item) {
-      flashCard(item.card);
-    }
   });
 
   window.addEventListener('scroll', function () {

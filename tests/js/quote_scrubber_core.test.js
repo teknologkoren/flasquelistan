@@ -117,18 +117,15 @@ test('stepScrub: 1:1 on rail, zero drift moving left, fine speed when left', () 
   st = core.stepScrub(st, { r: 0.5, u: 0, minGain });
   assert.equal(st.s, 0.5);
   assert.equal(st.gain, 1);
-  assert.equal(st.returning, false);
 
   // Moving purely left (dr = 0) does not shift s.
   st = core.stepScrub(st, { r: 0.5, u: 0.5, minGain });
   assert.equal(st.s, 0.5);
   assert.ok(Math.abs(st.gain - 0.25) < 1e-12);
-  assert.equal(st.returning, false);
 
   // Dragging vertically while pulled halfway left moves at 1/4x speed.
   st = core.stepScrub(st, { r: 0.7, u: 0.5, minGain });
   assert.ok(Math.abs(st.s - 0.55) < 1e-12); // 0.5 + 0.2 * 0.25
-  assert.equal(st.returning, false);
 });
 
 test('stepScrub: moving back right converges linearly and frame-rate-independently to bar r', () => {
@@ -138,13 +135,11 @@ test('stepScrub: moving back right converges linearly and frame-rate-independent
   // One big move halfway back to the rail (u: 0.8 -> 0.4, dr = 0).
   const oneStepHalf = core.stepScrub(start, { r: 0.8, u: 0.4, minGain });
   assert.ok(Math.abs(oneStepHalf.s - 0.65) < 1e-12);
-  assert.equal(oneStepHalf.returning, true);
 
   // Twenty tiny moves from u = 0.8 -> 0.4 must land on the exact same midpoint!
   let manySteps = start;
   for (let i = 1; i <= 20; i++) {
     manySteps = core.stepScrub(manySteps, { r: 0.8, u: 0.8 - (0.4 * i) / 20, minGain });
-    assert.equal(manySteps.returning, true);
   }
   assert.ok(Math.abs(manySteps.s - oneStepHalf.s) < 1e-12);
 
@@ -153,14 +148,6 @@ test('stepScrub: moving back right converges linearly and frame-rate-independent
     manySteps = core.stepScrub(manySteps, { r: 0.8, u: 0.4 - (0.4 * i) / 20, minGain });
   }
   assert.equal(manySteps.s, 0.8);
-});
-
-test('formatSpeed formats 1x and fractional speeds cleanly', () => {
-  assert.equal(core.formatSpeed(1), '1×');
-  assert.equal(core.formatSpeed(0.8), '1×');
-  assert.equal(core.formatSpeed(0.5), '1/2×');
-  assert.equal(core.formatSpeed(0.16), '1/6×');
-  assert.equal(core.formatSpeed(0.0625), '1/16×');
 });
 
 test('detectViewportShiftY absorbs mobile top-bar teleports and ignores normal motion', () => {

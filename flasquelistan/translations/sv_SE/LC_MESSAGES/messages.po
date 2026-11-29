@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-29 10:27+0000\n"
+"POT-Creation-Date: 2026-11-29 12:03+0000\n"
 "PO-Revision-Date: 2019-06-24 08:18+0200\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: sv\n"
@@ -650,7 +650,7 @@ msgstr ""
 msgid "Alla citat"
 msgstr ""
 
-#: templates/quotes.html:21 templates/quotes.html:83
+#: templates/quotes.html:21 templates/quotes.html:80
 msgid "före tidens början..."
 msgstr ""
 
@@ -685,19 +685,6 @@ msgstr ""
 
 #: templates/quotes.html:79
 msgid "Hoppa till datum"
-msgstr ""
-
-#: templates/quotes.html:80
-msgid "← dra vänster för finjustering"
-msgstr ""
-
-#: templates/quotes.html:81
-#, python-format
-msgid "Finjustering %(speed)s"
-msgstr ""
-
-#: templates/quotes.html:82
-msgid "→ tillbaka mot datumlisten"
 msgstr ""
 
 #: templates/show_profile.html:18
@@ -2032,15 +2019,4 @@ msgstr ""
 #: views/transfers.py:162
 msgid "Transaktion utförd!"
 msgstr ""
-
-#~ msgid ""
-#~ "En person per rad eller kommaseparerat."
-#~ " Punkter, numrering och text inom "
-#~ "parentes ignoreras. En rad med en "
-#~ "rolls namn blir en rubrik för "
-#~ "raderna under."
-#~ msgstr ""
-
-#~ msgid "Hoppa över alla utan träff"
-#~ msgstr ""
 

@@ -53,7 +53,6 @@ class TestQuotesPage():
             assert 'quoteScrubberCore.js' in text
             assert 'quoteScrubber.js' in text
             assert re.search(r'<div id="quote-scrubber"[^>]*\shidden[\s>]', text)
-            assert 'data-label-fine="Finjustering {speed}"' in text
             assert f'id="quote-{dated.id}" class="quote card" data-date="2023-11-15"' in text
             assert f'id="quote-{undated.id}" class="quote card">' in text
 

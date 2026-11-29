@@ -141,7 +141,9 @@ def test_horizontal_granularity_slows_vertical_drag_and_returns_to_bar(
     page.mouse.move(left_x, y_start, steps=8)
     scroll_after_left = page.evaluate('window.scrollY')
     assert abs(scroll_after_left - scroll_at_25) < 5
-    expect(bubble).to_contain_text('Finjustering')
+    expect(bubble).to_have_class(re.compile(r'\bis-active\b'))
+    # Minimal tooltip shows only the date (no quote #id or speed hints).
+    assert '#' not in bubble.inner_text()
     expect(tether_path).to_have_count(1)
 
     # 3. Drag down 40% of track height while pulled left -> scroll advances

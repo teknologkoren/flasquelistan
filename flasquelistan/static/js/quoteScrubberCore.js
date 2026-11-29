@@ -176,7 +176,6 @@ var QuoteScrubberCore = (function () {
     var u = clamp(input.u, 0, 1);
     var gain = computeGain(u, input.minGain);
     var dr = r - state.prevR;
-    var returning = u < state.prevU - 0.002 && Math.abs(r - state.s) > 0.004;
 
     var nextS = clamp(state.s + dr * gain, 0, 1);
     if (u < state.prevU && state.prevU > 0) {
@@ -193,16 +192,7 @@ var QuoteScrubberCore = (function () {
       prevR: r,
       prevU: u,
       gain: gain,
-      returning: returning,
     };
-  }
-
-  // Human-readable granularity label, e.g. "1×" or "1/6×".
-  function formatSpeed(gain) {
-    if (gain >= 0.75) {
-      return '1×';
-    }
-    return '1/' + Math.max(2, Math.round(1 / gain)) + '×';
   }
 
   // Detect sudden vertical viewport-origin shifts on mobile (e.g. Android
@@ -236,7 +226,6 @@ var QuoteScrubberCore = (function () {
     computeFineDepth: computeFineDepth,
     computeGain: computeGain,
     stepScrub: stepScrub,
-    formatSpeed: formatSpeed,
     detectViewportShiftY: detectViewportShiftY,
   };
 })();
