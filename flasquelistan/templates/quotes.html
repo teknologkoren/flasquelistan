@@ -34,7 +34,7 @@
 {% endmacro %}
 
 {% macro quote_card(quote, edit_link=False) %}
-<div id="quote-{{ quote.id }}" class="quote card">
+<div id="quote-{{ quote.id }}" class="quote card"{% if quote.has_date() %} data-date="{{ format_datetime(quote.timestamp, 'yyyy-MM-dd') }}"{% endif %}>
   {{ quote_inner(quote, edit_link) }}
 </div>
 {% endmacro %}
@@ -43,6 +43,8 @@
 {% if quotes %}
 <script defer src="{{ url_for('static', filename='js/quoteFilterCore.js') }}"></script>
 <script defer src="{{ url_for('static', filename='js/quoteFilter.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/quoteScrubberCore.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/quoteScrubber.js') }}"></script>
 {% endif %}
 {% endblock %}
 
@@ -70,4 +72,14 @@
   {{ quote_card(quote, edit_link=current_user.is_admin) }}
   {% endfor %}
 </div>
+{% if quotes %}
+{# Hidden until quoteScrubber.js runs and finds a scrollable list. #}
+<div id="quote-scrubber" class="quote-scrubber" hidden
+     data-locale="{{ locale().language }}"
+     data-label-nav="{{ _('Hoppa till datum') }}"
+     data-hint-fine="{{ _('← dra vänster för finjustering') }}"
+     data-label-fine="{{ _('Finjustering %(speed)s', speed='{speed}') }}"
+     data-label-return="{{ _('→ tillbaka mot datumlisten') }}"
+     data-label-undated="{{ _('före tidens början...') }}"></div>
+{% endif %}
 {% endblock %}

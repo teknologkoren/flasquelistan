@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-28 15:12+0000\n"
+"POT-Creation-Date: 2026-11-29 10:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -205,7 +205,7 @@ msgid "Meddelande till QM"
 msgstr ""
 
 #: forms.py:356 forms.py:573 templates/layout.html:33 templates/quote.html:9
-#: templates/quotes.html:51 templates/strequeadmin/index.html:38
+#: templates/quotes.html:53 templates/strequeadmin/index.html:38
 #: templates/strequeadmin/quotes.html:10 templates/strequeadmin/quotes.html:14
 msgid "Citat"
 msgstr ""
@@ -381,7 +381,7 @@ msgid ""
 "kommer att sluta fungera."
 msgstr ""
 
-#: templates/add_quote.html:9 templates/quotes.html:52
+#: templates/add_quote.html:9 templates/quotes.html:54
 msgid "Lägg till citat"
 msgstr ""
 
@@ -649,7 +649,7 @@ msgstr ""
 msgid "Alla citat"
 msgstr ""
 
-#: templates/quotes.html:21
+#: templates/quotes.html:21 templates/quotes.html:83
 msgid "före tidens början..."
 msgstr ""
 
@@ -657,29 +657,46 @@ msgstr ""
 msgid "redigera"
 msgstr ""
 
-#: templates/quotes.html:54
+#: templates/quotes.html:56
 msgid "No quotes yet!"
 msgstr ""
 
-#: templates/quotes.html:58
+#: templates/quotes.html:60
 msgid "Sök citat"
 msgstr ""
 
-#: templates/quotes.html:61
+#: templates/quotes.html:63
 msgid "Text, person, datum eller #nummer"
 msgstr ""
 
-#: templates/quotes.html:62 templates/strequelistan.html:140
+#: templates/quotes.html:64 templates/strequelistan.html:140
 msgid "Rensa"
 msgstr ""
 
-#: templates/quotes.html:65
+#: templates/quotes.html:67
 #, python-format
 msgid "Visar %(shown)s av %(total)s citat"
 msgstr ""
 
-#: templates/quotes.html:67
+#: templates/quotes.html:69
 msgid "Inga citat matchar sökningen."
+msgstr ""
+
+#: templates/quotes.html:79
+msgid "Hoppa till datum"
+msgstr ""
+
+#: templates/quotes.html:80
+msgid "← dra vänster för finjustering"
+msgstr ""
+
+#: templates/quotes.html:81
+#, python-format
+msgid "Finjustering %(speed)s"
+msgstr ""
+
+#: templates/quotes.html:82
+msgid "→ tillbaka mot datumlisten"
 msgstr ""
 
 #: templates/show_profile.html:18
