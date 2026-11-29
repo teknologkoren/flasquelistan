@@ -142,10 +142,15 @@
 
   var scrubbing = false;
   var scrubState = null;
+  var dragGeom = null;
+  var needsRemeasure = false;
   var activePointerId = null;
   var activePointerType = 'mouse';
   var railAnchorX = 0;
   var grabOffsetY = 0;
+  var prevTouchClientY = 0;
+  var prevTouchScreenY = 0;
+  var lastAppliedScrollY = null;
   var idleTimer = null;
   var scrollRaf = null;
   var resizeRaf = null;
@@ -165,7 +170,8 @@
   }
 
   function trackUsableHeight() {
-    return Math.max(1, rail.clientHeight - TRACK_INSET_Y * 2);
+    var h = dragGeom ? dragGeom.railHeight : rail.clientHeight;
+    return Math.max(1, h - TRACK_INSET_Y * 2);
   }
 
   function trackYFromRatio(r) {
@@ -173,9 +179,10 @@
   }
 
   function ratioFromClientY(clientY) {
-    var rect = rail.getBoundingClientRect();
+    var top = dragGeom ? dragGeom.railTop : rail.getBoundingClientRect().top;
+    var height = dragGeom ? dragGeom.railHeight : rail.getBoundingClientRect().height;
     return core.clamp(
-      (clientY - rect.top - TRACK_INSET_Y) / Math.max(1, rect.height - TRACK_INSET_Y * 2),
+      (clientY - top - TRACK_INSET_Y) / Math.max(1, height - TRACK_INSET_Y * 2),
       0,
       1
     );
@@ -337,10 +344,10 @@
     if (!item) {
       return;
     }
-    var railRect = rail.getBoundingClientRect();
-    var ovRect = overlay.getBoundingClientRect();
-    var ovW = ovRect.width || window.innerWidth;
-    var ovH = ovRect.height || window.innerHeight;
+    var railRight = dragGeom ? dragGeom.railRight : rail.getBoundingClientRect().right;
+    var ovLeft = dragGeom ? dragGeom.ovLeft : overlay.getBoundingClientRect().left;
+    var ovTop = dragGeom ? dragGeom.ovTop : overlay.getBoundingClientRect().top;
+    var ovH = dragGeom ? dragGeom.ovHeight : (overlay.getBoundingClientRect().height || window.innerHeight);
     var compact = isCompact();
     var touchLike = compact || activePointerType === 'touch';
 
@@ -368,25 +375,27 @@
 
     var bw = bubble.offsetWidth || 140;
     var bh = bubble.offsetHeight || 36;
-    var trackCenterX = railRect.right - 7 - ovRect.left;
+    var trackCenterX = railRight - 7 - ovLeft;
     var yS = trackYFromRatio(opts.s);
     var yR = trackYFromRatio(opts.r);
-    var ptrX = opts.clientX - ovRect.left;
-    var ptrY = opts.effClientY - ovRect.top;
+    var ptrX = opts.clientX - ovLeft;
+    var ptrY = opts.effClientY - ovTop;
 
     var bx;
     var by;
     if (!opts.active) {
-      bx = trackCenterX - bw - 48;
-      by = core.clamp(yR - bh / 2, 6, ovH - bh - 6);
+      bx = Math.max(10, trackCenterX - bw - 48);
+      by = core.clamp(yR - bh / 2, 6, Math.max(6, ovH - bh - 6));
     } else if (touchLike) {
       // Float above-left of the finger so a thumb never hides the date pill.
-      bx = core.clamp(ptrX - bw * 0.72, 10, trackCenterX - bw - 44);
-      by = core.clamp(ptrY - bh - 34, 8, ovH - bh - 8);
+      var maxMobileBx = Math.max(10, trackCenterX - bw - 44);
+      bx = core.clamp(ptrX - bw * 0.72, 10, maxMobileBx);
+      by = core.clamp(ptrY - bh - 34, 8, Math.max(8, ovH - bh - 8));
     } else {
       var anchorX = Math.min(ptrX, trackCenterX - 24);
-      bx = core.clamp(anchorX - bw - 18, 10, trackCenterX - bw - 48);
-      by = core.clamp(ptrY - bh / 2, 6, ovH - bh - 6);
+      var maxDesktopBx = Math.max(10, trackCenterX - bw - 48);
+      bx = core.clamp(anchorX - bw - 18, 10, maxDesktopBx);
+      by = core.clamp(ptrY - bh / 2, 6, Math.max(6, ovH - bh - 6));
     }
     bubble.style.left = Math.round(bx) + 'px';
     bubble.style.top = Math.round(by) + 'px';
@@ -403,9 +412,9 @@
     }
 
     var pulledLeft = opts.active && opts.u > 0.02;
-    var startX = compact ? (railRect.right - 26 - ovRect.left) : (trackCenterX - 6);
-    var targetX = core.clamp(ptrX, 12, startX - 6);
-    var targetY = core.clamp(ptrY, 10, ovH - 10);
+    var startX = compact ? (railRight - 26 - ovLeft) : (trackCenterX - 6);
+    var targetX = core.clamp(ptrX, 12, Math.max(12, startX - 6));
+    var targetY = core.clamp(ptrY, 10, Math.max(10, ovH - 10));
 
     pointerDot.classList.toggle('is-shown', pulledLeft);
     if (pulledLeft) {
@@ -423,7 +432,13 @@
   }
 
   function applyScrubScroll(ratio) {
-    var targetScrollY = core.clamp(ratio, 0, 1) * cachedMaxScroll;
+    var baseMax = dragGeom ? dragGeom.maxScroll : cachedMaxScroll;
+    var targetScrollY = Math.min(core.clamp(ratio, 0, 1) * baseMax, currentMaxScroll());
+    var rounded = Math.round(targetScrollY);
+    if (lastAppliedScrollY !== null && rounded === lastAppliedScrollY) {
+      return;
+    }
+    lastAppliedScrollY = rounded;
     window.scrollTo(0, targetScrollY);
   }
 
@@ -448,9 +463,32 @@
       return;
     }
 
+    // Snapshot and lock rail/overlay geometry for the duration of the drag so
+    // mobile browser toolbars expanding/collapsing near the bottom cannot shift
+    // the track height and create a scroll-vs-resize feedback loop.
+    var railRect = rail.getBoundingClientRect();
+    var ovRect = overlay.getBoundingClientRect();
+    dragGeom = {
+      railTop: railRect.top,
+      railRight: railRect.right,
+      railHeight: railRect.height,
+      ovLeft: ovRect.left,
+      ovTop: ovRect.top,
+      ovHeight: ovRect.height || window.innerHeight,
+      maxScroll: cachedMaxScroll,
+    };
+    rail.style.height = dragGeom.railHeight + 'px';
+    rail.style.bottom = 'auto';
+    overlay.style.height = dragGeom.ovHeight + 'px';
+    overlay.style.bottom = 'auto';
+    needsRemeasure = false;
+    lastAppliedScrollY = null;
+
     scrubbing = true;
     activePointerId = e.pointerId;
     activePointerType = e.pointerType || 'mouse';
+    prevTouchClientY = e.clientY;
+    prevTouchScreenY = e.screenY || 0;
     root.classList.add('is-scrubbing', 'is-awake');
     document.documentElement.classList.add('quote-scrubbing');
 
@@ -460,17 +498,16 @@
       // Synthetic events without an active pointer id can skip capture.
     }
 
-    var railRect = rail.getBoundingClientRect();
     var thumbRect = thumb.getBoundingClientRect();
     var thumbCenterY = thumbRect.top + thumbRect.height / 2;
     var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 18;
     grabOffsetY = hitThumb ? (e.clientY - thumbCenterY) : 0;
-    railAnchorX = railRect.right - 7;
+    railAnchorX = dragGeom.railRight - 7;
 
     var effY = e.clientY - grabOffsetY;
     var r0 = ratioFromClientY(effY);
     var startS = hitThumb
-      ? (cachedMaxScroll > 0 ? core.clamp(window.scrollY / cachedMaxScroll, 0, 1) : 0)
+      ? (dragGeom.maxScroll > 0 ? core.clamp(window.scrollY / dragGeom.maxScroll, 0, 1) : 0)
       : r0;
     var u0 = core.computeFineDepth(railAnchorX, e.clientX, DEADZONE_PX, maxPullPx());
 
@@ -521,11 +558,27 @@
       return;
     }
 
+    if (activePointerType === 'touch') {
+      var scale = window.visualViewport ? window.visualViewport.scale : 1;
+      var shiftY = core.detectViewportShiftY(
+        prevTouchClientY,
+        prevTouchScreenY,
+        e.clientY,
+        e.screenY || 0,
+        scale
+      );
+      if (shiftY) {
+        grabOffsetY += shiftY;
+      }
+      prevTouchClientY = e.clientY;
+      prevTouchScreenY = e.screenY || 0;
+    }
+
     var effY = e.clientY - grabOffsetY;
     var r = ratioFromClientY(effY);
     var u = core.computeFineDepth(railAnchorX, e.clientX, DEADZONE_PX, maxPullPx());
     var minGain = core.computeMinGain(
-      cachedMaxScroll,
+      dragGeom ? dragGeom.maxScroll : cachedMaxScroll,
       trackUsableHeight(),
       TARGET_SCROLL_PX_PER_DRAG_PX
     );
@@ -555,12 +608,22 @@
     var finalItem = scrubState ? quoteAtRatio(scrubState.s) : null;
     scrubbing = false;
     scrubState = null;
+    dragGeom = null;
     activePointerId = null;
+    lastAppliedScrollY = null;
+    rail.style.height = '';
+    rail.style.bottom = '';
+    overlay.style.height = '';
+    overlay.style.bottom = '';
     root.classList.remove('is-scrubbing');
     document.documentElement.classList.remove('quote-scrubbing');
     clearOverlay();
     if (highlight && finalItem) {
       flashCard(finalItem.card);
+    }
+    if (needsRemeasure) {
+      needsRemeasure = false;
+      measureAndRenderTicks();
     }
     scheduleIdleHide();
   }
@@ -635,9 +698,17 @@
   }, {passive: true});
 
   window.addEventListener('resize', function () {
+    if (scrubbing) {
+      needsRemeasure = true;
+      return;
+    }
     if (resizeRaf === null) {
       resizeRaf = window.requestAnimationFrame(function () {
         resizeRaf = null;
+        if (scrubbing) {
+          needsRemeasure = true;
+          return;
+        }
         measureAndRenderTicks();
       });
     }

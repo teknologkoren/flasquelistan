@@ -248,6 +248,58 @@ def test_mobile_compact_handle_wakes_on_scroll_and_auto_hides(many_quotes, logge
     expect(scrubber).not_to_have_class(re.compile(r'\bis-scrubbing\b'))
 
 
+def test_mobile_bottom_drag_stays_stable_across_viewport_resize(many_quotes, logged_in_page):
+    """Simulates mobile browser toolbars expanding and collapsing while dragging
+    near the bottom of the screen: neither the thumb, the date pill, nor scrollY
+    may oscillate during the drag."""
+    page = logged_in_page
+    page.set_viewport_size({'width': 375, 'height': 740})
+    page.goto('/quotes/')
+
+    rail = page.locator('#quote-scrubber .qs-rail')
+    thumb = page.locator('#quote-scrubber .qs-thumb')
+    bubble = page.locator('#quote-scrubber .qs-bubble')
+    expect(rail).to_be_visible()
+
+    # Wake handle and drag near the bottom (~90% down the rail).
+    page.evaluate('window.scrollTo(0, 400)')
+    expect(page.locator('#quote-scrubber')).to_have_class(re.compile(r'\bis-awake\b'))
+    tbox = thumb.bounding_box()
+    rbox = rail.bounding_box()
+    assert tbox is not None and rbox is not None
+
+    drag_x = tbox['x'] + tbox['width'] / 2
+    bottom_y = rbox['y'] + rbox['height'] * 0.90
+    page.mouse.move(drag_x, tbox['y'] + tbox['height'] / 2)
+    page.mouse.down()
+    page.mouse.move(drag_x, bottom_y, steps=10)
+
+    before = page.evaluate("""() => ({
+        scrollY: window.scrollY,
+        thumbTop: document.querySelector('#quote-scrubber .qs-thumb').getBoundingClientRect().top,
+        bubbleTop: document.querySelector('#quote-scrubber .qs-bubble').getBoundingClientRect().top,
+    })""")
+
+    # Repeatedly shrink & grow viewport height mid-drag (as mobile browser chrome
+    # does near the bottom of the page) while wiggling pointer by 1 px.
+    for height, dy in ((650, 1), (740, 0), (650, 1), (740, 0)):
+        page.set_viewport_size({'width': 375, 'height': height})
+        page.mouse.move(drag_x, bottom_y + dy)
+        cur = page.evaluate("""() => ({
+            scrollY: window.scrollY,
+            thumbTop: document.querySelector('#quote-scrubber .qs-thumb').getBoundingClientRect().top,
+            bubbleTop: document.querySelector('#quote-scrubber .qs-bubble').getBoundingClientRect().top,
+        })""")
+        assert abs(cur['thumbTop'] - before['thumbTop']) < 4
+        assert abs(cur['bubbleTop'] - before['bubbleTop']) < 4
+        assert abs(cur['scrollY'] - before['scrollY']) < 40
+
+    page.mouse.up()
+    expect(bubble).not_to_have_class(re.compile(r'\bis-visible\b'))
+    # Inline height freeze is cleared on release so layout adapts cleanly again.
+    assert page.evaluate("document.querySelector('#quote-scrubber .qs-rail').style.height") == ''
+
+
 def test_no_js_keeps_scrubber_hidden(many_quotes, logged_in_user, new_context, login_as):
     context = new_context(java_script_enabled=False)
     page = context.new_page()

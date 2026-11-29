@@ -205,6 +205,23 @@ var QuoteScrubberCore = (function () {
     return '1/' + Math.max(2, Math.round(1 / gain)) + '×';
   }
 
+  // Detect sudden vertical viewport-origin shifts on mobile (e.g. Android
+  // Chrome's top URL bar sliding in or out while a finger stays down): clientY
+  // teleports by the toolbar height while physical screenY only changes by the
+  // finger's actual motion. Returns the shift to absorb into grabOffsetY.
+  function detectViewportShiftY(prevClientY, prevScreenY, clientY, screenY, visualScale) {
+    if (visualScale && Math.abs(visualScale - 1) > 0.02) {
+      return 0;
+    }
+    if (!prevScreenY || !screenY) {
+      return 0;
+    }
+    var deltaClient = clientY - prevClientY;
+    var deltaScreen = screenY - prevScreenY;
+    var shift = deltaClient - deltaScreen;
+    return Math.abs(shift) > 4 ? shift : 0;
+  }
+
   return {
     UNDATED_KEY: UNDATED_KEY,
     clamp: clamp,
@@ -220,6 +237,7 @@ var QuoteScrubberCore = (function () {
     computeGain: computeGain,
     stepScrub: stepScrub,
     formatSpeed: formatSpeed,
+    detectViewportShiftY: detectViewportShiftY,
   };
 })();
 

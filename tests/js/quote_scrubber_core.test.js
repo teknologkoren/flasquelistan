@@ -162,3 +162,17 @@ test('formatSpeed formats 1x and fractional speeds cleanly', () => {
   assert.equal(core.formatSpeed(0.16), '1/6×');
   assert.equal(core.formatSpeed(0.0625), '1/16×');
 });
+
+test('detectViewportShiftY absorbs mobile top-bar teleports and ignores normal motion', () => {
+  // Normal finger drag: clientY and screenY move together.
+  assert.equal(core.detectViewportShiftY(600, 656, 610, 666, 1), 0);
+  // Small subpixel noise is ignored.
+  assert.equal(core.detectViewportShiftY(600, 656, 602, 656, 1), 0);
+  // Top URL bar hides (+56px clientY jump while physical finger moves +1px).
+  assert.equal(core.detectViewportShiftY(600, 656, 657, 657, 1), 56);
+  // Top URL bar re-appears (-56px clientY jump while finger is stationary).
+  assert.equal(core.detectViewportShiftY(657, 657, 601, 657, 1), -56);
+  // Synthetic events (screenY === 0) and pinch-zoomed viewports return 0.
+  assert.equal(core.detectViewportShiftY(600, 0, 660, 0, 1), 0);
+  assert.equal(core.detectViewportShiftY(600, 656, 656, 656, 1.5), 0);
+});
