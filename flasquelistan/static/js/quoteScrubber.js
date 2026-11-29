@@ -20,7 +20,7 @@
   var SCAN_TOP_PAD = 60;
   var SCAN_BOTTOM_PAD = 64;
   var DEADZONE_PX = 20;
-  var TARGET_SCROLL_PX_PER_DRAG_PX = 1.5;
+  var TARGET_SCROLL_PX_PER_DRAG_PX = 2.5;
   var MIN_TICK_SPACING_PX = 24;
   var MOBILE_IDLE_DELAY_MS = 1800;
 
@@ -443,14 +443,15 @@
     var thumbRect = thumb.getBoundingClientRect();
     var thumbCenterY = thumbRect.top + thumbRect.height / 2;
     var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 18;
-    grabOffsetY = hitThumb ? (e.clientY - thumbCenterY) : 0;
+    var currentS = dragGeom.maxScroll > 0
+      ? core.clamp(window.scrollY / dragGeom.maxScroll, 0, 1)
+      : 0;
+    grabOffsetY = hitThumb ? (e.clientY - (dragGeom.railTop + trackYFromRatio(currentS))) : 0;
     railAnchorX = dragGeom.railRight - 7;
 
     var effY = e.clientY - grabOffsetY;
     var r0 = ratioFromClientY(effY);
-    var startS = hitThumb
-      ? (dragGeom.maxScroll > 0 ? core.clamp(window.scrollY / dragGeom.maxScroll, 0, 1) : 0)
-      : r0;
+    var startS = hitThumb ? currentS : r0;
     var u0 = core.computeFineDepth(railAnchorX, e.clientX, DEADZONE_PX, maxPullPx());
 
     scrubState = {s: startS, prevR: r0, prevU: u0};

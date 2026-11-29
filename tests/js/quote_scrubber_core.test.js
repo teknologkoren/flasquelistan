@@ -128,26 +128,25 @@ test('stepScrub: 1:1 on rail, zero drift moving left, fine speed when left', () 
   assert.ok(Math.abs(st.s - 0.55) < 1e-12); // 0.5 + 0.2 * 0.25
 });
 
-test('stepScrub: moving back right converges linearly and frame-rate-independently to bar r', () => {
-  const minGain = 0.1;
-  const start = { s: 0.5, prevR: 0.8, prevU: 0.8 };
+test('stepScrub: sliding right speeds up vertical control without jumping toward r', () => {
+  const minGain = 0.0625; // 1/16x at full left, 1/4x at u = 0.5
+  const start = { s: 0.42, prevR: 0.85, prevU: 0.9 };
 
-  // One big move halfway back to the rail (u: 0.8 -> 0.4, dr = 0).
-  const oneStepHalf = core.stepScrub(start, { r: 0.8, u: 0.4, minGain });
-  assert.ok(Math.abs(oneStepHalf.s - 0.65) < 1e-12);
+  // Sliding right partway keeps s rock-solid while raising gain.
+  let st = core.stepScrub(start, { r: 0.85, u: 0.5, minGain });
+  assert.equal(st.s, 0.42);
+  assert.ok(Math.abs(st.gain - 0.25) < 1e-12);
 
-  // Twenty tiny moves from u = 0.8 -> 0.4 must land on the exact same midpoint!
-  let manySteps = start;
-  for (let i = 1; i <= 20; i++) {
-    manySteps = core.stepScrub(manySteps, { r: 0.8, u: 0.8 - (0.4 * i) / 20, minGain });
+  // Sliding all the way back to the rail (u = 0) still never jumps s to r.
+  for (let i = 1; i <= 10; i++) {
+    st = core.stepScrub(st, { r: 0.85, u: 0.5 - (0.5 * i) / 10, minGain });
   }
-  assert.ok(Math.abs(manySteps.s - oneStepHalf.s) < 1e-12);
+  assert.equal(st.s, 0.42);
+  assert.equal(st.gain, 1);
 
-  // Continuing from u = 0.4 -> 0 in tiny steps lands seamlessly on r = 0.8.
-  for (let i = 1; i <= 20; i++) {
-    manySteps = core.stepScrub(manySteps, { r: 0.8, u: 0.4 - (0.4 * i) / 20, minGain });
-  }
-  assert.equal(manySteps.s, 0.8);
+  // Vertical motion after returning right moves smoothly at 1x from s = 0.42.
+  st = core.stepScrub(st, { r: 0.95, u: 0, minGain });
+  assert.ok(Math.abs(st.s - 0.52) < 1e-12);
 });
 
 test('detectViewportShiftY absorbs mobile top-bar teleports and ignores normal motion', () => {

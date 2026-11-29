@@ -151,19 +151,31 @@ def test_horizontal_granularity_slows_vertical_drag_and_returns_to_bar(
     page.mouse.move(left_x, y_after_down, steps=10)
     scroll_after_fine_down = page.evaluate('window.scrollY')
     fine_delta_ratio = (scroll_after_fine_down - scroll_at_25) / max_scroll
-    assert 0.01 < fine_delta_ratio < 0.20
+    assert 0.01 < fine_delta_ratio < 0.25
     expect(ghost).to_have_class(re.compile(r'\bis-shown\b'))
 
-    # 4. Slide straight back right to the rail -> scroll converges smoothly to
-    #    the actual bar position (~65%) and ghost disappears.
+    # 4. Slide right—both partway and all the way back to the rail—keeps the
+    #    current date steady (no jump to another year), and resumes 1x vertical
+    #    scrolling from that spot.
+    mid_right_x = rail_x - 100
+    page.mouse.move(mid_right_x, y_after_down, steps=6)
+    assert abs(page.evaluate('window.scrollY') - scroll_after_fine_down) < 5
+
     page.mouse.move(rail_x, y_after_down, steps=12)
     scroll_back_on_rail = page.evaluate('window.scrollY')
-    assert abs(scroll_back_on_rail / max_scroll - 0.65) < 0.05
+    assert abs(scroll_back_on_rail - scroll_after_fine_down) < 5
+
+    # Dragging down 15% of track height back on the rail advances ~15% of
+    # max_scroll from the fine-scrubbed spot.
+    y_after_fast_down = y_after_down + box['height'] * 0.15
+    page.mouse.move(rail_x, y_after_fast_down, steps=6)
+    fast_delta_ratio = (page.evaluate('window.scrollY') - scroll_back_on_rail) / max_scroll
+    assert abs(fast_delta_ratio - 0.15) < 0.04
 
     # 5. Slide left again, nudge slightly, and release while still left -> page
     #    stays at the fine-scrubbed spot (does not snap back on release).
-    page.mouse.move(left_x, y_after_down, steps=6)
-    page.mouse.move(left_x, y_after_down + 40, steps=4)
+    page.mouse.move(left_x, y_after_fast_down, steps=6)
+    page.mouse.move(left_x, y_after_fast_down + 40, steps=4)
     scroll_before_release = page.evaluate('window.scrollY')
     page.mouse.up()
     assert abs(page.evaluate('window.scrollY') - scroll_before_release) < 2

@@ -142,7 +142,7 @@ var QuoteScrubberCore = (function () {
     if (maxScroll <= 0 || trackHeight <= 0) {
       return 1;
     }
-    var target = targetScrollPxPerDragPx > 0 ? targetScrollPxPerDragPx : 1.5;
+    var target = targetScrollPxPerDragPx > 0 ? targetScrollPxPerDragPx : 2.5;
     var natural = (target * trackHeight) / maxScroll;
     return clamp(natural, 0.01, 1);
   }
@@ -165,12 +165,13 @@ var QuoteScrubberCore = (function () {
   }
 
   // Pure step of the horizontal-granularity kinematics:
-  //   - At u = 0 (on the rail): s stays locked 1:1 to bar ratio r.
-  //   - Moving left (u >= prevU): vertical motion scales by gain(u) with zero
-  //     horizontal drift when moving purely left.
-  //   - Moving right (u < prevU): remaining offset (r - s) converges linearly
-  //     with u via pull = (prevU - u) / prevU, so returning to the rail is
-  //     frame-rate-independent and lands on s === r with zero snap.
+  //   - Horizontal pull left of the rail (u in [0, 1]) acts purely as a speed
+  //     gear via gain(u), from 1x on the rail (u = 0) down to minGain at full
+  //     leftward pull (u = 1).
+  //   - Vertical pointer delta (dr) advances scroll ratio s by dr * gain(u).
+  //   - Purely horizontal motion—left for finer control or back right for
+  //     faster control—never moves s or jumps to another year.
+  //   - Staying on the rail (u = 0 with s === prevR) stays locked 1:1 to r.
   function stepScrub(state, input) {
     var r = clamp(input.r, 0, 1);
     var u = clamp(input.u, 0, 1);
@@ -178,15 +179,6 @@ var QuoteScrubberCore = (function () {
     var dr = r - state.prevR;
 
     var nextS = clamp(state.s + dr * gain, 0, 1);
-    if (u < state.prevU && state.prevU > 0) {
-      var pull = (state.prevU - u) / state.prevU;
-      nextS = nextS + (r - nextS) * pull;
-    }
-    if (u === 0) {
-      nextS = r;
-    }
-    nextS = clamp(nextS, 0, 1);
-
     return {
       s: nextS,
       prevR: r,
