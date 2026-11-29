@@ -1,7 +1,7 @@
 // Google Photos-style vertical date scrubber for /quotes/, with continuous
 // horizontal granularity: drag along the right rail for 1:1 bar dates, slide
 // left to smoothly slow down to quote-by-quote precision, and slide back right
-// to blend seamlessly back onto the bar's dates.
+// to speed vertical scrolling back up without jumping across years.
 //
 // Core math lives in quoteScrubberCore.js. Hidden without JS; hides itself
 // when the visible quote list doesn't need scrolling (e.g. short lists or
@@ -317,7 +317,8 @@
 
     var bw = bubble.offsetWidth || 100;
     var bh = bubble.offsetHeight || 28;
-    var trackCenterX = railRight - 7 - ovLeft;
+    var trackRightInset = compact ? 7 : 17;
+    var trackCenterX = railRight - trackRightInset - ovLeft;
     var yS = trackYFromRatio(opts.s);
     var yR = trackYFromRatio(opts.r);
     var ptrX = opts.clientX - ovLeft;
@@ -330,7 +331,7 @@
       by = core.clamp(yR - bh / 2, 6, Math.max(6, ovH - bh - 6));
     } else if (touchLike) {
       // Float above-left of the finger so a thumb never hides the date pill.
-      var maxMobileBx = Math.max(10, trackCenterX - bw - 44);
+      var maxMobileBx = Math.max(10, trackCenterX - bw - 48);
       bx = core.clamp(ptrX - bw * 0.72, 10, maxMobileBx);
       by = core.clamp(ptrY - bh - 34, 8, Math.max(8, ovH - bh - 8));
     } else {
@@ -354,7 +355,7 @@
     }
 
     var pulledLeft = opts.active && opts.u > 0.02;
-    var startX = compact ? (railRight - 26 - ovLeft) : (trackCenterX - 6);
+    var startX = compact ? (railRight - 32 - ovLeft) : (trackCenterX - 7);
     var targetX = core.clamp(ptrX, 12, Math.max(12, startX - 6));
     var targetY = core.clamp(ptrY, 10, Math.max(10, ovH - 10));
 
@@ -442,12 +443,15 @@
 
     var thumbRect = thumb.getBoundingClientRect();
     var thumbCenterY = thumbRect.top + thumbRect.height / 2;
-    var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 18;
+    var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 26;
     var currentS = dragGeom.maxScroll > 0
       ? core.clamp(window.scrollY / dragGeom.maxScroll, 0, 1)
       : 0;
     grabOffsetY = hitThumb ? (e.clientY - (dragGeom.railTop + trackYFromRatio(currentS))) : 0;
-    railAnchorX = dragGeom.railRight - 7;
+    var trackRightInset = compact ? 7 : 17;
+    // Anchor leftward fine-pull at the grab point when grabbing inside the
+    // generous left hit zone so straight vertical drags still start at 1x.
+    railAnchorX = Math.min(e.clientX, dragGeom.railRight - trackRightInset);
 
     var effY = e.clientY - grabOffsetY;
     var r0 = ratioFromClientY(effY);

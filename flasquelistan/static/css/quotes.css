@@ -156,13 +156,14 @@
   opacity: 1;
 }
 
-/* Desktop rail in the whitespace to the right of .cards (50rem centered) */
+/* Desktop rail in the whitespace to the right of .cards (50rem centered).
+   Flush against the right viewport edge (Fitts's Law) with generous width. */
 .qs-rail {
   position: fixed;
   top: 1rem;
   bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
-  right: 10px;
-  width: 52px;
+  right: 0;
+  width: 72px;
   pointer-events: auto;
   cursor: pointer;
   touch-action: none;
@@ -183,7 +184,7 @@
   position: absolute;
   top: 8px;
   bottom: 8px;
-  right: 6px;
+  right: 16px;
   width: 2px;
   background: #e5e5e5;
   border-radius: 2px;
@@ -199,7 +200,7 @@
 
 .qs-offset-band {
   position: absolute;
-  right: 6px;
+  right: 16px;
   width: 2px;
   background: rgba(67, 108, 179, .45);
   border-radius: 2px;
@@ -213,7 +214,7 @@
 
 .qs-bar-ghost {
   position: absolute;
-  right: 3px;
+  right: 13px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -230,7 +231,7 @@
 
 .qs-tick {
   position: absolute;
-  right: 0;
+  right: 10px;
   max-width: none;
   transform: translateY(-50%);
   display: flex;
@@ -281,7 +282,7 @@
 
 .qs-hover-line {
   position: absolute;
-  right: 3px;
+  right: 11px;
   width: 12px;
   height: 2px;
   background: #436cb3;
@@ -301,9 +302,9 @@
 
 .qs-thumb {
   position: absolute;
-  right: 1px;
-  width: 12px;
-  height: 26px;
+  right: 10px;
+  width: 14px;
+  height: 32px;
   transform: translateY(-50%);
   background: #fff;
   border: 1.5px solid #999;
@@ -361,7 +362,7 @@
     top: 0;
     bottom: 0;
     right: 0;
-    width: 82px;
+    width: 88px;
     max-width: none;
     background: linear-gradient(to left, rgba(255, 255, 255, .95) 54%, rgba(255, 255, 255, 0));
     opacity: 0;
@@ -371,6 +372,18 @@
 
   .quote-scrubber.is-scrubbing .qs-wash {
     opacity: 1;
+  }
+
+  .qs-track-line {
+    right: 6px;
+  }
+
+  .qs-offset-band {
+    right: 6px;
+  }
+
+  .qs-bar-ghost {
+    right: 3px;
   }
 
   .qs-track-line,
@@ -389,7 +402,7 @@
   }
 
   .qs-tick {
-    right: 32px;
+    right: 38px;
   }
 
   .qs-tick-dot {
@@ -398,13 +411,13 @@
 
   .qs-thumb {
     right: 0;
-    width: 8px;
-    height: 30px;
+    width: 10px;
+    height: 36px;
     opacity: .45;
     background: #bbb;
     border: 1px solid transparent;
     border-right: none;
-    border-radius: 4px 0 0 4px;
+    border-radius: 5px 0 0 5px;
     box-shadow: none;
     pointer-events: auto;
     cursor: grab;
@@ -412,14 +425,15 @@
     transition: width .16s, height .16s, opacity .22s, background-color .14s, border-color .14s;
   }
 
-  /* Generous left hit padding so thumbs catch the edge handle without fighting
-     Android's extreme-edge Back gesture. */
+  /* Generous touch target around the edge handle only (rest of the rail stays
+     pointer-events: none so normal page scrolling is unaffected), clearing
+     Android/iOS edge-back zones. */
   .qs-thumb::before {
     content: "";
     position: absolute;
-    top: -10px;
-    bottom: -10px;
-    left: -14px;
+    top: -18px;
+    bottom: -18px;
+    left: -30px;
     right: 0;
     width: auto;
     height: auto;
@@ -433,8 +447,8 @@
 
   .qs-grip-icon {
     display: block;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     fill: #555;
     opacity: 0;
     transition: opacity .16s;
@@ -443,13 +457,21 @@
   .quote-scrubber.is-awake .qs-thumb,
   .qs-rail:focus-visible .qs-thumb,
   .qs-thumb:hover {
-    width: 24px;
-    height: 38px;
+    width: 30px;
+    height: 48px;
     opacity: 1;
     background: rgba(255, 255, 255, .96);
     border-color: #c5c5c5;
-    border-radius: 10px 0 0 10px;
+    border-radius: 12px 0 0 12px;
     box-shadow: -1px 2px 6px rgba(0, 0, 0, .14);
+  }
+
+  .quote-scrubber.is-awake .qs-thumb::before,
+  .qs-rail:focus-visible .qs-thumb::before,
+  .qs-thumb:hover::before {
+    top: -20px;
+    bottom: -20px;
+    left: -24px;
   }
 
   .quote-scrubber.is-awake .qs-grip-icon,
@@ -459,12 +481,12 @@
   }
 
   .quote-scrubber.is-scrubbing .qs-thumb {
-    width: 26px;
-    height: 40px;
+    width: 32px;
+    height: 50px;
     opacity: 1;
     background: #436cb3;
     border-color: #436cb3;
-    border-radius: 10px 0 0 10px;
+    border-radius: 12px 0 0 12px;
     cursor: grabbing;
     box-shadow: -2px 2px 8px rgba(67, 108, 179, .32);
   }

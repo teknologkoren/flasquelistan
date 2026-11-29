@@ -245,19 +245,29 @@ def test_mobile_compact_handle_wakes_on_scroll_and_auto_hides(many_quotes, logge
     page.clock.run_for(1900)
     expect(scrubber).not_to_have_class(re.compile(r'\bis-awake\b'))
 
-    # Dragging the mobile edge handle vertically + leftward scrubs smoothly.
+    # Dragging from the generous left hit zone beside the mobile edge handle
+    # starts scrubbing smoothly, while the rest of the right edge stays pass-through.
     page.evaluate('window.scrollTo(0, 450)')
     expect(scrubber).to_have_class(re.compile(r'\bis-awake\b'))
     tbox = thumb.bounding_box()
     assert tbox is not None
-    start_x = tbox['x'] + tbox['width'] / 2
+    # Touching well below the thumb on the right edge must NOT hit the scrubber.
+    pass_through_y = min(620, tbox['y'] + tbox['height'] + 120)
+    hit_below_is_scrubber = page.evaluate(
+        '([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("#quote-scrubber"))',
+        [375 - 10, pass_through_y],
+    )
+    assert not hit_below_is_scrubber
+
+    # Grabbing 16 px left of the visible handle still catches the expanded hit box.
+    start_x = tbox['x'] - 16
     start_y = tbox['y'] + tbox['height'] / 2
     page.mouse.move(start_x, start_y)
     page.mouse.down()
     page.mouse.move(start_x - 100, start_y + 160, steps=10)
     expect(scrubber).to_have_class(re.compile(r'\bis-scrubbing\b'))
     expect(bubble).to_have_class(re.compile(r'\bis-active\b'))
-    assert page.evaluate('window.scrollY') > 400
+    assert page.evaluate('window.scrollY') > 450
     page.mouse.up()
     expect(scrubber).not_to_have_class(re.compile(r'\bis-scrubbing\b'))
 
