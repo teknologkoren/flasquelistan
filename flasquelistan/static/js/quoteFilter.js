@@ -61,6 +61,7 @@
       status.textContent = '';
     }
     empty.hidden = shown > 0;
+    document.dispatchEvent(new CustomEvent('quotes:filtered'));
   }
 
   function updateUrl() {

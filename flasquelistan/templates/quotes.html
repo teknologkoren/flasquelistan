@@ -34,7 +34,7 @@
 {% endmacro %}
 
 {% macro quote_card(quote, edit_link=False) %}
-<div id="quote-{{ quote.id }}" class="quote card">
+<div id="quote-{{ quote.id }}" class="quote card"{% if quote.has_date() %} data-date="{{ format_datetime(quote.timestamp, 'yyyy-MM-dd') }}"{% endif %}>
   {{ quote_inner(quote, edit_link) }}
 </div>
 {% endmacro %}
@@ -43,6 +43,8 @@
 {% if quotes %}
 <script defer src="{{ url_for('static', filename='js/quoteFilterCore.js') }}"></script>
 <script defer src="{{ url_for('static', filename='js/quoteFilter.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/quoteScrubberCore.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/quoteScrubber.js') }}"></script>
 {% endif %}
 {% endblock %}
 
@@ -65,6 +67,12 @@
        data-template="{{ _('Visar %(shown)s av %(total)s citat', shown='{shown}', total='{total}') }}"></p>
   </div>
   <p id="quote-filter-empty" hidden>{{ _("Inga citat matchar sökningen.") }}</p>
+  {# Hidden until quoteScrubber.js runs and finds a scrollable list. Placed before
+     the quote loop so keyboard Tab reaches the slider right after the search bar. #}
+  <div id="quote-scrubber" class="quote-scrubber" hidden
+       data-locale="{{ locale().language }}"
+       data-label-nav="{{ _('Hoppa till datum') }}"
+       data-label-undated="{{ _('före tidens början...') }}"></div>
   {% endif %}
   {% for quote in quotes %}
   {{ quote_card(quote, edit_link=current_user.is_admin) }}

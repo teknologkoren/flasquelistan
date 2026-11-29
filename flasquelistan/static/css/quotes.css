@@ -72,3 +72,487 @@
 .quote.card[hidden] {
   display: none;
 }
+
+/* Vertical date scrubber on the quote list, see js/quoteScrubber.js */
+.quote-scrubbing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.quote-scrubber[hidden] {
+  display: none;
+}
+
+.quote-scrubber {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.qs-overlay {
+  position: fixed;
+  top: 1rem;
+  bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.qs-tether {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.qs-tether-path {
+  display: none;
+  fill: none;
+  stroke: #436cb3;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  opacity: .7;
+}
+
+.qs-tether-path.is-shown {
+  display: inline;
+}
+
+.qs-bubble {
+  position: absolute;
+  background: #fff;
+  border: 1px solid #b5c7e6;
+  color: #000;
+  border-radius: 999px;
+  padding: .25rem .7rem;
+  font-size: .85rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 11px rgba(0, 0, 0, .15);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+  transition: opacity .13s, background-color .14s, border-color .14s;
+}
+
+.qs-bubble.is-visible {
+  opacity: 1;
+}
+
+.qs-bubble.is-active {
+  background: #436cb3;
+  border-color: #436cb3;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(67, 108, 179, .34);
+}
+
+.qs-pointer-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(67, 108, 179, .2);
+  border: 1.5px solid #436cb3;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.qs-pointer-dot.is-shown {
+  opacity: 1;
+}
+
+/* Desktop rail in the whitespace to the right of .cards (50rem centered).
+   Flush against the right viewport edge (Fitts's Law) with generous width.
+   Stacked below .bottom-nav (z-index: 5) so edge hit padding can never
+   intercept bottom navigation taps. */
+.qs-rail {
+  position: fixed;
+  top: 1rem;
+  bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  right: 0;
+  width: 72px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  z-index: 4;
+  outline: none;
+}
+
+.qs-rail:focus-visible .qs-thumb {
+  outline: 2px solid #436cb3;
+  outline-offset: 2px;
+}
+
+.qs-wash {
+  display: none;
+}
+
+.qs-track-line {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 16px;
+  width: 2px;
+  background: #e5e5e5;
+  border-radius: 2px;
+  opacity: .55;
+  transition: opacity .18s, background-color .18s;
+}
+
+.quote-scrubber.is-scrubbing .qs-track-line {
+  opacity: 1;
+  background: #d0d7e3;
+}
+
+.qs-offset-band {
+  position: absolute;
+  right: 16px;
+  width: 2px;
+  background: rgba(67, 108, 179, .45);
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qs-offset-band.is-shown {
+  opacity: 1;
+}
+
+.qs-bar-ghost {
+  position: absolute;
+  right: 13px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid #436cb3;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qs-bar-ghost.is-shown {
+  opacity: .95;
+}
+
+.qs-tick {
+  position: absolute;
+  right: 10px;
+  max-width: none;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  opacity: .5;
+  transition: opacity .18s;
+}
+
+.quote-scrubber.is-scrubbing .qs-tick {
+  opacity: .92;
+}
+
+.qs-tick.is-current {
+  opacity: 1;
+}
+
+.qs-tick-label {
+  max-width: none;
+  white-space: nowrap;
+  font-size: .7rem;
+  color: #666;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .9);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.qs-tick.is-current .qs-tick-label {
+  color: #436cb3;
+  font-weight: bold;
+}
+
+.qs-tick-dot {
+  width: 5px;
+  height: 2px;
+  border-radius: 1px;
+  background: #bbb;
+  margin-right: 4.5px;
+}
+
+.qs-tick.is-current .qs-tick-dot {
+  background: #436cb3;
+  width: 7px;
+}
+
+.qs-hover-line {
+  position: absolute;
+  right: 11px;
+  width: 12px;
+  height: 2px;
+  background: #436cb3;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.quote-scrubber.is-scrubbing .qs-hover-line {
+  opacity: 0;
+}
+
+.qs-thumb {
+  position: absolute;
+  right: 10px;
+  width: 14px;
+  height: 32px;
+  transform: translateY(-50%);
+  background: #fff;
+  border: 1.5px solid #999;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+  transition: border-color .14s, background-color .14s;
+}
+
+.qs-thumb::before,
+.qs-thumb::after {
+  content: "";
+  width: 4px;
+  height: 1px;
+  background: #888;
+}
+
+.qs-grip-icon {
+  display: none;
+}
+
+@media (hover: hover) and (min-width: 61.01rem) {
+  .qs-rail:hover .qs-track-line {
+    opacity: 1;
+    background: #d0d7e3;
+  }
+
+  .qs-rail:hover .qs-tick {
+    opacity: .92;
+  }
+
+  .qs-rail:hover .qs-hover-line {
+    opacity: .75;
+  }
+
+  .qs-rail:hover .qs-thumb {
+    border-color: #436cb3;
+    background: #f5f8fd;
+  }
+}
+
+.quote-scrubber.is-scrubbing .qs-thumb {
+  background: #436cb3;
+  border-color: #436cb3;
+}
+
+.quote-scrubber.is-scrubbing .qs-thumb::before,
+.quote-scrubber.is-scrubbing .qs-thumb::after {
+  background: #fff;
+}
+
+/* Compact / mobile mode when there is not enough margin beside the 50rem .cards
+   column for the 72px desktop rail: steals zero card width and auto-hides to a
+   subtle edge tab until scrolled or dragged. */
+@media (max-width: 61rem) {
+  .qs-rail {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+    width: 36px;
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .qs-wash {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 88px;
+    max-width: none;
+    background: linear-gradient(to left, rgba(255, 255, 255, .95) 54%, rgba(255, 255, 255, 0));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+  }
+
+  .quote-scrubber.is-scrubbing .qs-wash {
+    opacity: 1;
+  }
+
+  .qs-track-line {
+    right: 6px;
+  }
+
+  .qs-offset-band {
+    right: 6px;
+  }
+
+  .qs-bar-ghost {
+    right: 3px;
+  }
+
+  .qs-track-line,
+  .qs-ticks {
+    opacity: 0;
+    transition: opacity .2s;
+  }
+
+  .quote-scrubber.is-scrubbing .qs-track-line,
+  .quote-scrubber.is-scrubbing .qs-ticks {
+    opacity: 1;
+  }
+
+  .qs-hover-line {
+    display: none;
+  }
+
+  .qs-tick {
+    right: 38px;
+  }
+
+  .qs-tick-dot {
+    display: none;
+  }
+
+  .qs-thumb {
+    right: 0;
+    width: 10px;
+    height: 36px;
+    opacity: .45;
+    background: #bbb;
+    border: 1px solid transparent;
+    border-right: none;
+    border-radius: 5px 0 0 5px;
+    box-shadow: none;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+    transition: width .16s, height .16s, opacity .22s, background-color .14s, border-color .14s;
+  }
+
+  /* Generous touch target around the edge handle only (rest of the rail stays
+     pointer-events: none so normal page scrolling is unaffected); the leftward
+     extension gives thumbs room to grab inward from the screen edge. */
+  .qs-thumb::before {
+    content: "";
+    position: absolute;
+    top: -18px;
+    bottom: -18px;
+    left: -30px;
+    right: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    background: transparent;
+  }
+
+  .qs-thumb::after {
+    display: none;
+  }
+
+  .qs-grip-icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: #555;
+    opacity: 0;
+    transition: opacity .16s;
+  }
+
+  .quote-scrubber.is-awake .qs-thumb,
+  .qs-rail:focus-visible .qs-thumb {
+    width: 30px;
+    height: 48px;
+    opacity: 1;
+    background: rgba(255, 255, 255, .96);
+    border-color: #c5c5c5;
+    border-radius: 12px 0 0 12px;
+    box-shadow: -1px 2px 6px rgba(0, 0, 0, .14);
+  }
+
+  .quote-scrubber.is-awake .qs-thumb::before,
+  .qs-rail:focus-visible .qs-thumb::before {
+    top: -20px;
+    bottom: -20px;
+    left: -24px;
+  }
+
+  .quote-scrubber.is-awake .qs-grip-icon,
+  .qs-rail:focus-visible .qs-grip-icon {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .qs-thumb:hover {
+      width: 30px;
+      height: 48px;
+      opacity: 1;
+      background: rgba(255, 255, 255, .96);
+      border-color: #c5c5c5;
+      border-radius: 12px 0 0 12px;
+      box-shadow: -1px 2px 6px rgba(0, 0, 0, .14);
+    }
+
+    .qs-thumb:hover::before {
+      top: -20px;
+      bottom: -20px;
+      left: -24px;
+    }
+
+    .qs-thumb:hover .qs-grip-icon {
+      opacity: 1;
+    }
+  }
+
+  .quote-scrubber.is-scrubbing .qs-thumb {
+    width: 32px;
+    height: 50px;
+    opacity: 1;
+    background: #436cb3;
+    border-color: #436cb3;
+    border-radius: 12px 0 0 12px;
+    cursor: grabbing;
+    box-shadow: -2px 2px 8px rgba(67, 108, 179, .32);
+  }
+
+  /* Keep the expanded touch-hit pseudo-element invisible when scrubbing. */
+  .quote-scrubber.is-scrubbing .qs-thumb::before {
+    background: transparent;
+  }
+
+  .quote-scrubber.is-scrubbing .qs-grip-icon {
+    opacity: 1;
+    fill: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-scrubber,
+  .quote-scrubber * {
+    transition: none !important;
+  }
+}
+
+@media print {
+  .quote-scrubber {
+    display: none;
+  }
+}

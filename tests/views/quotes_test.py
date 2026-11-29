@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import datetime
 import re
 
 from flask import url_for
@@ -23,9 +24,37 @@ class TestQuotesPage():
             text = response.get_data(as_text=True)
 
             assert 'No quotes yet!' in text
-            # Nothing to search, so no search box and no scripts for it.
+            # Nothing to search or scrub, so no search box, scrubber, or scripts.
             assert 'id="quote-filter"' not in text
             assert 'quoteFilter' not in text
+            assert 'id="quote-scrubber"' not in text
+            assert 'quoteScrubber' not in text
+
+    def test_scrubber_markup_and_date_attributes(self, client):
+        dated = models.Quote(
+            text='Dated quote',
+            who='Someone',
+            # 23:30 UTC rolls over to 00:30 the next day in CET; data-date must
+            # match the localized .quote-when date rather than raw UTC.
+            timestamp=datetime.datetime(2023, 11, 14, 23, 30),
+        )
+        undated = models.Quote(
+            text='Ancient quote',
+            who='Ancient',
+            timestamp=datetime.datetime(2015, 1, 1, 12, 0),
+        )
+        models.db.session.add_all([dated, undated])
+        models.db.session.commit()
+
+        with logged_in(client):
+            response = client.get(url_for('quotes.index'))
+            text = response.get_data(as_text=True)
+
+            assert 'quoteScrubberCore.js' in text
+            assert 'quoteScrubber.js' in text
+            assert re.search(r'<div id="quote-scrubber"[^>]*\shidden[\s>]', text)
+            assert f'id="quote-{dated.id}" class="quote card" data-date="2023-11-15"' in text
+            assert f'id="quote-{undated.id}" class="quote card">' in text
 
     def test_search_box(self, client):
         models.db.session.add(models.Quote(text="Ni!", who="Knights"))
@@ -90,8 +119,9 @@ class TestQuoteViews:
 
             assert response.status_code == 200
             assert quote.text in text
-            # The search box is only on the list.
+            # The search box and date scrubber are only on the list.
             assert 'id="quote-filter"' not in text
+            assert 'id="quote-scrubber"' not in text
 
     def test_unknown_quote_404(self, client):
         with logged_in(client):
