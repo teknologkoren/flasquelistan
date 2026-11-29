@@ -15,7 +15,7 @@
     return;
   }
 
-  var COMPACT_MEDIA = '(max-width: 57.5rem)';
+  var COMPACT_MEDIA = '(max-width: 61rem)';
   var TRACK_INSET_Y = 12;
   var SCAN_TOP_PAD = 60;
   var SCAN_BOTTOM_PAD = 64;
@@ -44,9 +44,9 @@
     }
   }
 
-  function formatShortDate(parsed, fallbackText) {
+  function formatShortDate(parsed) {
     if (!parsed) {
-      return fallbackText || labels.undated;
+      return labels.undated;
     }
     if (dateFormatter) {
       return dateFormatter.format(new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)));
@@ -55,10 +55,17 @@
       String(parsed.day).padStart(2, '0');
   }
 
+  function getItemDate(item) {
+    if (item.entry.shortDate === null) {
+      item.entry.shortDate = formatShortDate(item.entry.parsed);
+    }
+    return item.entry.shortDate;
+  }
+
   // Build scrubber DOM once inside #quote-scrubber.
   root.innerHTML =
     '<div class="qs-overlay" aria-hidden="true">' +
-      '<svg class="qs-tether"></svg>' +
+      '<svg class="qs-tether"><path class="qs-tether-path"></path></svg>' +
       '<div class="qs-bubble"></div>' +
       '<div class="qs-pointer-dot"></div>' +
     '</div>' +
@@ -78,7 +85,7 @@
     '</div>';
 
   var overlay = root.querySelector('.qs-overlay');
-  var tetherSvg = root.querySelector('.qs-tether');
+  var tetherPath = root.querySelector('.qs-tether-path');
   var bubble = root.querySelector('.qs-bubble');
   var pointerDot = root.querySelector('.qs-pointer-dot');
 
@@ -88,21 +95,21 @@
   var ticksEl = root.querySelector('.qs-ticks');
   var hoverLine = root.querySelector('.qs-hover-line');
   var thumb = root.querySelector('.qs-thumb');
+  var filterStatusEl = document.getElementById('quote-filter-status');
 
   rail.setAttribute('aria-label', labels.nav);
 
-  // Index all quote cards once (metadata stays constant; visibility & Y tops
-  // are re-measured on filter/resize/drag start).
+  // Index all quote cards once; dates are formatted lazily on demand so page
+  // load avoids querying .quote-when or running Intl formatting on 3,000+ cards.
   var allCards = Array.prototype.map.call(
     document.querySelectorAll('.quote.card'),
     function (card) {
       var parsed = core.parseIsoDate(card.dataset.date || '');
-      var whenEl = card.querySelector('.quote-when');
-      var whenText = whenEl ? whenEl.textContent.trim() : '';
       return {
         card: card,
+        parsed: parsed,
         year: parsed ? parsed.year : null,
-        shortDate: formatShortDate(parsed, whenText),
+        shortDate: null,
       };
     }
   );
@@ -120,6 +127,7 @@
   var tickEls = [];
   var cachedMaxScroll = 0;
   var cachedViewportH = 0;
+  var lastFilterSig = '';
 
   var scrubbing = false;
   var scrubState = null;
@@ -129,15 +137,21 @@
   var activePointerType = 'mouse';
   var railAnchorX = 0;
   var grabOffsetY = 0;
-  var prevTouchClientY = 0;
-  var prevTouchScreenY = 0;
+  var touchChromeOffsetY = null;
   var lastAppliedScrollY = null;
+  var lastBubbleText = '';
+  var cachedBubbleW = 100;
+  var cachedBubbleH = 28;
   var idleTimer = null;
   var scrollRaf = null;
-  var resizeRaf = null;
+  var remeasureRaf = null;
 
   function isCompact() {
-    return compactMq ? compactMq.matches : window.innerWidth <= 920;
+    return compactMq ? compactMq.matches : window.innerWidth <= 976;
+  }
+
+  function trackRightInset(compact) {
+    return compact ? 7 : 17;
   }
 
   function currentMaxScroll() {
@@ -157,14 +171,28 @@
     return TRACK_INSET_Y + core.clamp(r, 0, 1) * trackUsableHeight();
   }
 
-  function ratioFromClientY(clientY) {
-    var top = dragGeom ? dragGeom.railTop : rail.getBoundingClientRect().top;
-    var height = dragGeom ? dragGeom.railHeight : rail.getBoundingClientRect().height;
+  function ratioFromClientY(clientY, railRect) {
+    var rect = railRect || (dragGeom ? null : rail.getBoundingClientRect());
+    var top = dragGeom ? dragGeom.railTop : rect.top;
+    var height = dragGeom ? dragGeom.railHeight : rect.height;
     return core.clamp(
       (clientY - top - TRACK_INSET_Y) / Math.max(1, height - TRACK_INSET_Y * 2),
       0,
       1
     );
+  }
+
+  function computeFilterSignature() {
+    var shown = 0;
+    var hash = 0;
+    for (var i = 0; i < allCards.length; i++) {
+      if (!allCards[i].card.hidden) {
+        shown++;
+        hash = ((hash * 31) + i + 1) | 0;
+      }
+    }
+    var hasStatus = filterStatusEl ? Boolean(filterStatusEl.textContent) : false;
+    return shown + ':' + hash + ':' + (hasStatus ? '1' : '0');
   }
 
   function quoteAtRatio(r) {
@@ -187,7 +215,7 @@
     offsetBand.classList.remove('is-shown');
     barGhost.classList.remove('is-shown');
     pointerDot.classList.remove('is-shown');
-    tetherSvg.innerHTML = '';
+    tetherPath.classList.remove('is-shown');
   }
 
   function scheduleIdleHide() {
@@ -210,9 +238,27 @@
     scheduleIdleHide();
   }
 
+  function scheduleRemeasure() {
+    if (scrubbing) {
+      needsRemeasure = true;
+      return;
+    }
+    if (remeasureRaf === null) {
+      remeasureRaf = window.requestAnimationFrame(function () {
+        remeasureRaf = null;
+        if (scrubbing) {
+          needsRemeasure = true;
+          return;
+        }
+        measureAndRenderTicks();
+      });
+    }
+  }
+
   function measureAndRenderTicks() {
     cachedViewportH = window.innerHeight;
     cachedMaxScroll = currentMaxScroll();
+    lastFilterSig = computeFilterSignature();
     var scrollY = window.scrollY;
 
     visibleItems = [];
@@ -224,9 +270,8 @@
       }
       var top = entry.card.getBoundingClientRect().top + scrollY;
       visibleItems.push({
-        card: entry.card,
+        entry: entry,
         year: entry.year,
-        shortDate: entry.shortDate,
         top: top,
       });
       visibleTops.push(top);
@@ -256,15 +301,19 @@
     var usableH = trackUsableHeight();
     var ticks = core.selectVisibleTicks(anchors, usableH, MIN_TICK_SPACING_PX);
 
-    ticksEl.innerHTML = '';
+    ticksEl.textContent = '';
     tickEls = ticks.map(function (a) {
       var el = document.createElement('div');
       el.className = 'qs-tick';
       el.style.top = trackYFromRatio(a.ratio) + 'px';
       el.dataset.year = a.key;
-      el.innerHTML =
-        '<span class="qs-tick-label">' + a.key + '</span>' +
-        '<span class="qs-tick-dot"></span>';
+      var label = document.createElement('span');
+      label.className = 'qs-tick-label';
+      label.textContent = a.key;
+      var dot = document.createElement('span');
+      dot.className = 'qs-tick-dot';
+      el.appendChild(label);
+      el.appendChild(dot);
       ticksEl.appendChild(el);
       return el;
     });
@@ -273,30 +322,27 @@
   }
 
   function updateThumbAndAria(r, item) {
-    var y = trackYFromRatio(r);
-    thumb.style.top = y + 'px';
+    thumb.style.top = trackYFromRatio(r) + 'px';
 
     var pct = Math.round(core.clamp(r, 0, 1) * 100);
     rail.setAttribute('aria-valuenow', String(pct));
     if (item) {
-      rail.setAttribute('aria-valuetext', item.shortDate);
+      rail.setAttribute('aria-valuetext', getItemDate(item));
       var yrKey = item.year !== null ? String(item.year) : core.UNDATED_KEY;
       for (var i = 0; i < tickEls.length; i++) {
         tickEls[i].classList.toggle('is-current', tickEls[i].dataset.year === yrKey);
       }
     }
-    return y;
   }
 
   function syncFromScroll() {
     if (root.hidden || !visibleItems.length) {
-      return null;
+      return;
     }
     cachedMaxScroll = currentMaxScroll();
     var r = cachedMaxScroll > 0 ? core.clamp(window.scrollY / cachedMaxScroll, 0, 1) : 0;
     var item = quoteAtRatio(r);
     updateThumbAndAria(r, item);
-    return {r: r, item: item};
   }
 
   function renderFeedback(opts) {
@@ -304,21 +350,28 @@
     if (!item) {
       return;
     }
-    var railRight = dragGeom ? dragGeom.railRight : rail.getBoundingClientRect().right;
-    var ovLeft = dragGeom ? dragGeom.ovLeft : overlay.getBoundingClientRect().left;
-    var ovTop = dragGeom ? dragGeom.ovTop : overlay.getBoundingClientRect().top;
-    var ovH = dragGeom ? dragGeom.ovHeight : (overlay.getBoundingClientRect().height || window.innerHeight);
+    var railRect = dragGeom ? null : (opts.railRect || rail.getBoundingClientRect());
+    var ovRect = dragGeom ? null : overlay.getBoundingClientRect();
+    var railRight = dragGeom ? dragGeom.railRight : railRect.right;
+    var ovLeft = dragGeom ? dragGeom.ovLeft : ovRect.left;
+    var ovTop = dragGeom ? dragGeom.ovTop : ovRect.top;
+    var ovH = dragGeom ? dragGeom.ovHeight : (ovRect.height || window.innerHeight);
     var compact = isCompact();
     var touchLike = compact || activePointerType === 'touch';
 
-    bubble.textContent = item.shortDate;
+    var dateText = getItemDate(item);
     bubble.classList.add('is-visible');
     bubble.classList.toggle('is-active', opts.active);
+    if (dateText !== lastBubbleText) {
+      bubble.textContent = dateText;
+      lastBubbleText = dateText;
+      cachedBubbleW = bubble.offsetWidth || 100;
+      cachedBubbleH = bubble.offsetHeight || 28;
+    }
 
-    var bw = bubble.offsetWidth || 100;
-    var bh = bubble.offsetHeight || 28;
-    var trackRightInset = compact ? 7 : 17;
-    var trackCenterX = railRight - trackRightInset - ovLeft;
+    var bw = cachedBubbleW;
+    var bh = cachedBubbleH;
+    var trackCenterX = railRight - trackRightInset(compact) - ovLeft;
     var yS = trackYFromRatio(opts.s);
     var yR = trackYFromRatio(opts.r);
     var ptrX = opts.clientX - ovLeft;
@@ -360,33 +413,34 @@
     var targetY = core.clamp(ptrY, 10, Math.max(10, ovH - 10));
 
     pointerDot.classList.toggle('is-shown', pulledLeft);
+    tetherPath.classList.toggle('is-shown', pulledLeft);
     if (pulledLeft) {
       pointerDot.style.left = Math.round(targetX) + 'px';
       pointerDot.style.top = Math.round(targetY) + 'px';
       var midX = (startX + targetX) / 2;
-      tetherSvg.innerHTML =
-        '<path d="M ' + startX + ' ' + yS + ' C ' + midX + ' ' + yS + ', ' +
-          midX + ' ' + targetY + ', ' + targetX + ' ' + targetY + '"' +
-          ' fill="none" stroke="#436cb3" stroke-width="1.5"' +
-          ' stroke-dasharray="3 3" opacity="0.7"/>';
-    } else {
-      tetherSvg.innerHTML = '';
+      tetherPath.setAttribute(
+        'd',
+        'M ' + startX + ' ' + yS + ' C ' + midX + ' ' + yS + ', ' +
+          midX + ' ' + targetY + ', ' + targetX + ' ' + targetY
+      );
     }
   }
 
   function applyScrubScroll(ratio) {
     var baseMax = dragGeom ? dragGeom.maxScroll : cachedMaxScroll;
     var targetScrollY = Math.min(core.clamp(ratio, 0, 1) * baseMax, currentMaxScroll());
-    var rounded = Math.round(targetScrollY);
-    if (lastAppliedScrollY !== null && rounded === lastAppliedScrollY) {
-      return;
+    if (scrubbing) {
+      var rounded = Math.round(targetScrollY);
+      if (lastAppliedScrollY !== null && rounded === lastAppliedScrollY) {
+        return;
+      }
+      lastAppliedScrollY = rounded;
     }
-    lastAppliedScrollY = rounded;
     window.scrollTo(0, targetScrollY);
   }
 
   function startScrub(e) {
-    if (root.hidden || !visibleItems.length) {
+    if (scrubbing || root.hidden || !visibleItems.length) {
       return;
     }
     if (e.button !== undefined && e.button !== 0) {
@@ -430,8 +484,9 @@
     scrubbing = true;
     activePointerId = e.pointerId;
     activePointerType = e.pointerType || 'mouse';
-    prevTouchClientY = e.clientY;
-    prevTouchScreenY = e.screenY || 0;
+    touchChromeOffsetY = (activePointerType === 'touch' && e.screenY)
+      ? (e.clientY - e.screenY)
+      : null;
     root.classList.add('is-scrubbing', 'is-awake');
     document.documentElement.classList.add('quote-scrubbing');
 
@@ -441,24 +496,21 @@
       // Synthetic events without an active pointer id can skip capture.
     }
 
-    var thumbRect = thumb.getBoundingClientRect();
-    var thumbCenterY = thumbRect.top + thumbRect.height / 2;
-    var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 26;
     var currentS = dragGeom.maxScroll > 0
       ? core.clamp(window.scrollY / dragGeom.maxScroll, 0, 1)
       : 0;
-    grabOffsetY = hitThumb ? (e.clientY - (dragGeom.railTop + trackYFromRatio(currentS))) : 0;
-    var trackRightInset = compact ? 7 : 17;
+    var thumbCenterY = dragGeom.railTop + trackYFromRatio(currentS);
+    var hitThumb = compact || Math.abs(e.clientY - thumbCenterY) <= 26;
+    grabOffsetY = hitThumb ? (e.clientY - thumbCenterY) : 0;
     // Anchor leftward fine-pull at the grab point when grabbing inside the
     // generous left hit zone so straight vertical drags still start at 1x.
-    railAnchorX = Math.min(e.clientX, dragGeom.railRight - trackRightInset);
+    railAnchorX = Math.min(e.clientX, dragGeom.railRight - trackRightInset(compact));
 
     var effY = e.clientY - grabOffsetY;
     var r0 = ratioFromClientY(effY);
     var startS = hitThumb ? currentS : r0;
-    var u0 = core.computeFineDepth(railAnchorX, e.clientX, DEADZONE_PX, maxPullPx());
 
-    scrubState = {s: startS, prevR: r0, prevU: u0};
+    scrubState = {s: startS, prevR: r0};
     if (!hitThumb) {
       applyScrubScroll(startS);
     }
@@ -467,7 +519,7 @@
     renderFeedback({
       s: startS,
       r: r0,
-      u: u0,
+      u: 0,
       active: true,
       clientX: e.clientX,
       effClientY: effY,
@@ -483,7 +535,8 @@
       if (isCompact() || e.pointerType === 'touch') {
         return;
       }
-      var hoverR = ratioFromClientY(e.clientY);
+      var hoverRailRect = rail.getBoundingClientRect();
+      var hoverR = ratioFromClientY(e.clientY, hoverRailRect);
       hoverLine.style.top = trackYFromRatio(hoverR) + 'px';
       var hoverItem = quoteAtRatio(hoverR);
       renderFeedback({
@@ -494,6 +547,7 @@
         clientX: e.clientX,
         effClientY: e.clientY,
         item: hoverItem,
+        railRect: hoverRailRect,
       });
       return;
     }
@@ -501,20 +555,17 @@
       return;
     }
 
-    if (activePointerType === 'touch') {
+    if (activePointerType === 'touch' && isCompact()) {
+      var screenY = e.screenY || 0;
+      if (touchChromeOffsetY === null && screenY) {
+        touchChromeOffsetY = e.clientY - screenY;
+      }
       var scale = window.visualViewport ? window.visualViewport.scale : 1;
-      var shiftY = core.detectViewportShiftY(
-        prevTouchClientY,
-        prevTouchScreenY,
-        e.clientY,
-        e.screenY || 0,
-        scale
-      );
+      var shiftY = core.detectViewportShiftY(touchChromeOffsetY, e.clientY, screenY, scale);
       if (shiftY) {
         grabOffsetY += shiftY;
+        touchChromeOffsetY += shiftY;
       }
-      prevTouchClientY = e.clientY;
-      prevTouchScreenY = e.screenY || 0;
     }
 
     var effY = e.clientY - grabOffsetY;
@@ -526,7 +577,7 @@
       TARGET_SCROLL_PX_PER_DRAG_PX
     );
     var next = core.stepScrub(scrubState, {r: r, u: u, minGain: minGain});
-    scrubState = {s: next.s, prevR: next.prevR, prevU: next.prevU};
+    scrubState = {s: next.s, prevR: next.prevR};
 
     applyScrubScroll(next.s);
     var item = quoteAtRatio(next.s);
@@ -546,10 +597,15 @@
     if (!scrubbing) {
       return;
     }
+    var finalS = scrubState ? scrubState.s : null;
+    var frozenMax = dragGeom ? dragGeom.maxScroll : null;
+    var hadResize = needsRemeasure;
+
     scrubbing = false;
     scrubState = null;
     dragGeom = null;
     activePointerId = null;
+    touchChromeOffsetY = null;
     lastAppliedScrollY = null;
     rail.style.height = '';
     rail.style.bottom = '';
@@ -558,11 +614,26 @@
     root.classList.remove('is-scrubbing');
     document.documentElement.classList.remove('quote-scrubbing');
     clearOverlay();
-    if (needsRemeasure) {
+    var liveMax = currentMaxScroll();
+    var maxChanged = frozenMax !== null && liveMax !== frozenMax;
+    if (hadResize || maxChanged) {
       needsRemeasure = false;
       measureAndRenderTicks();
+      // If the viewport shrank mid-drag (e.g. mobile toolbar expanded) while
+      // the user scrubbed to the bottom, reconcile against the new scroll range
+      // so the last quote card isn't left obscured behind .bottom-nav.
+      if (finalS !== null && finalS >= 0.99 && frozenMax !== null && liveMax > frozenMax) {
+        window.scrollTo(0, Math.round(finalS * liveMax));
+        syncFromScroll();
+      }
     }
     scheduleIdleHide();
+  }
+
+  function onPointerEnd(e) {
+    if (scrubbing && (activePointerId === null || e.pointerId === activePointerId)) {
+      finishScrub();
+    }
   }
 
   rail.addEventListener('pointerdown', startScrub);
@@ -572,20 +643,16 @@
       clearOverlay();
     }
   });
-  rail.addEventListener('pointerup', function (e) {
-    if (scrubbing && (activePointerId === null || e.pointerId === activePointerId)) {
-      finishScrub();
-    }
-  });
-  rail.addEventListener('pointercancel', finishScrub);
-  rail.addEventListener('lostpointercapture', finishScrub);
-  thumb.addEventListener('lostpointercapture', finishScrub);
+  rail.addEventListener('pointerup', onPointerEnd);
+  rail.addEventListener('pointercancel', onPointerEnd);
+  rail.addEventListener('lostpointercapture', onPointerEnd);
 
   // Keyboard navigation on the slider rail.
   rail.addEventListener('keydown', function (e) {
     if (root.hidden || !visibleItems.length) {
       return;
     }
+    cachedMaxScroll = currentMaxScroll();
     var r = cachedMaxScroll > 0 ? core.clamp(window.scrollY / cachedMaxScroll, 0, 1) : 0;
     var nextR = null;
     if (e.key === 'ArrowDown') {
@@ -625,25 +692,13 @@
     }
   }, {passive: true});
 
-  window.addEventListener('resize', function () {
-    if (scrubbing) {
-      needsRemeasure = true;
-      return;
-    }
-    if (resizeRaf === null) {
-      resizeRaf = window.requestAnimationFrame(function () {
-        resizeRaf = null;
-        if (scrubbing) {
-          needsRemeasure = true;
-          return;
-        }
-        measureAndRenderTicks();
-      });
-    }
-  }, {passive: true});
+  window.addEventListener('resize', scheduleRemeasure, {passive: true});
 
   document.addEventListener('quotes:filtered', function () {
-    measureAndRenderTicks();
+    if (computeFilterSignature() === lastFilterSig) {
+      return;
+    }
+    scheduleRemeasure();
   });
 
   measureAndRenderTicks();

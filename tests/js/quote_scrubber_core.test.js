@@ -111,7 +111,7 @@ test('computeFineDepth respects deadzone and ramps linearly to 1', () => {
 
 test('stepScrub: 1:1 on rail, zero drift moving left, fine speed when left', () => {
   const minGain = 0.0625; // 1/16x at full left, 1/4x at u = 0.5
-  let st = { s: 0.4, prevR: 0.4, prevU: 0 };
+  let st = { s: 0.4, prevR: 0.4 };
 
   // Straight vertical movement on rail stays locked 1:1.
   st = core.stepScrub(st, { r: 0.5, u: 0, minGain });
@@ -130,7 +130,7 @@ test('stepScrub: 1:1 on rail, zero drift moving left, fine speed when left', () 
 
 test('stepScrub: sliding right speeds up vertical control without jumping toward r', () => {
   const minGain = 0.0625; // 1/16x at full left, 1/4x at u = 0.5
-  const start = { s: 0.42, prevR: 0.85, prevU: 0.9 };
+  const start = { s: 0.42, prevR: 0.85 };
 
   // Sliding right partway keeps s rock-solid while raising gain.
   let st = core.stepScrub(start, { r: 0.85, u: 0.5, minGain });
@@ -149,16 +149,29 @@ test('stepScrub: sliding right speeds up vertical control without jumping toward
   assert.ok(Math.abs(st.s - 0.52) < 1e-12);
 });
 
-test('detectViewportShiftY absorbs mobile top-bar teleports and ignores normal motion', () => {
-  // Normal finger drag: clientY and screenY move together.
-  assert.equal(core.detectViewportShiftY(600, 656, 610, 666, 1), 0);
+test('detectViewportShiftY absorbs sudden and multi-frame mobile toolbar shifts', () => {
+  const baseline = 600 - 656; // -56 (URL bar visible)
+  // Normal finger drag: clientY and screenY move together -> offset stays -56.
+  assert.equal(core.detectViewportShiftY(baseline, 610, 666, 1), 0);
   // Small subpixel noise is ignored.
-  assert.equal(core.detectViewportShiftY(600, 656, 602, 656, 1), 0);
-  // Top URL bar hides (+56px clientY jump while physical finger moves +1px).
-  assert.equal(core.detectViewportShiftY(600, 656, 657, 657, 1), 56);
-  // Top URL bar re-appears (-56px clientY jump while finger is stationary).
-  assert.equal(core.detectViewportShiftY(657, 657, 601, 657, 1), -56);
-  // Synthetic events (screenY === 0) and pinch-zoomed viewports return 0.
-  assert.equal(core.detectViewportShiftY(600, 0, 660, 0, 1), 0);
-  assert.equal(core.detectViewportShiftY(600, 656, 656, 656, 1.5), 0);
+  assert.equal(core.detectViewportShiftY(baseline, 602, 656, 1), 0);
+  // Sudden top URL bar hide (+56px clientY jump while finger moves +1px).
+  assert.equal(core.detectViewportShiftY(baseline, 657, 657, 1), 56);
+  // Smooth multi-frame animation (2px per frame over 28 frames) accumulates cleanly.
+  let curBase = baseline;
+  let absorbed = 0;
+  for (let i = 1; i <= 28; i++) {
+    const clientY = 600 + i * 2 + i; // +2px toolbar slide, +1px finger motion
+    const screenY = 656 + i;
+    const shift = core.detectViewportShiftY(curBase, clientY, screenY, 1);
+    if (shift) {
+      absorbed += shift;
+      curBase += shift;
+    }
+  }
+  assert.ok(Math.abs(absorbed - 56) <= 4);
+  // Missing baseline/screenY and pinch-zoomed viewports return 0.
+  assert.equal(core.detectViewportShiftY(null, 660, 660, 1), 0);
+  assert.equal(core.detectViewportShiftY(baseline, 660, 0, 1), 0);
+  assert.equal(core.detectViewportShiftY(baseline, 656, 656, 1.5), 0);
 });

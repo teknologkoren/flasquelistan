@@ -67,16 +67,15 @@
        data-template="{{ _('Visar %(shown)s av %(total)s citat', shown='{shown}', total='{total}') }}"></p>
   </div>
   <p id="quote-filter-empty" hidden>{{ _("Inga citat matchar sökningen.") }}</p>
+  {# Hidden until quoteScrubber.js runs and finds a scrollable list. Placed before
+     the quote loop so keyboard Tab reaches the slider right after the search bar. #}
+  <div id="quote-scrubber" class="quote-scrubber" hidden
+       data-locale="{{ locale().language }}"
+       data-label-nav="{{ _('Hoppa till datum') }}"
+       data-label-undated="{{ _('före tidens början...') }}"></div>
   {% endif %}
   {% for quote in quotes %}
   {{ quote_card(quote, edit_link=current_user.is_admin) }}
   {% endfor %}
 </div>
-{% if quotes %}
-{# Hidden until quoteScrubber.js runs and finds a scrollable list. #}
-<div id="quote-scrubber" class="quote-scrubber" hidden
-     data-locale="{{ locale().language }}"
-     data-label-nav="{{ _('Hoppa till datum') }}"
-     data-label-undated="{{ _('före tidens början...') }}"></div>
-{% endif %}
 {% endblock %}

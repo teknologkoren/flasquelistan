@@ -182,25 +182,24 @@ var QuoteScrubberCore = (function () {
     return {
       s: nextS,
       prevR: r,
-      prevU: u,
       gain: gain,
     };
   }
 
-  // Detect sudden vertical viewport-origin shifts on mobile (e.g. Android
-  // Chrome's top URL bar sliding in or out while a finger stays down): clientY
-  // teleports by the toolbar height while physical screenY only changes by the
-  // finger's actual motion. Returns the shift to absorb into grabOffsetY.
-  function detectViewportShiftY(prevClientY, prevScreenY, clientY, screenY, visualScale) {
+  // Detect vertical viewport-origin shifts on mobile (e.g. Android Chrome's
+  // top URL bar sliding in or out while a finger stays down): clientY shifts by
+  // the toolbar height while physical screenY tracks the finger, so
+  // (clientY - screenY) drifts from its baseline. Comparing against a baseline
+  // recorded at drag start (and updated whenever a shift is absorbed) catches
+  // both sudden jumps and smooth multi-frame toolbar animations.
+  function detectViewportShiftY(baselineOffsetY, clientY, screenY, visualScale) {
     if (visualScale && Math.abs(visualScale - 1) > 0.02) {
       return 0;
     }
-    if (!prevScreenY || !screenY) {
+    if (baselineOffsetY === null || baselineOffsetY === undefined || !screenY) {
       return 0;
     }
-    var deltaClient = clientY - prevClientY;
-    var deltaScreen = screenY - prevScreenY;
-    var shift = deltaClient - deltaScreen;
+    var shift = (clientY - screenY) - baselineOffsetY;
     return Math.abs(shift) > 4 ? shift : 0;
   }
 
